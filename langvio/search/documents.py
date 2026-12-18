@@ -135,7 +135,9 @@ def _failed(result: Dict[str, Any]) -> bool:
     """True when processing failed; error text must never reach the index."""
     detections = result.get("detections") or {}
     explanation = str(result.get("explanation") or "")
-    return bool(detections.get("error")) or explanation.startswith("Error:")
+    # Langvio reports LLM failures as "Error: ...", "Error analyzing the media: ..."
+    # and "Error generating explanation: ..." instead of raising.
+    return bool(detections.get("error")) or explanation.startswith("Error")
 
 
 def build_documents(result: Dict[str, Any]) -> List[Document]:

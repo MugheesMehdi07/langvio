@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.13 - 2026-12-18
+
+### Fixed
+- Vector search no longer indexes LLM failure messages ("Error analyzing the media: ...", "Error generating explanation: ...") as content.
+
 ## 0.0.12 - 2026-12-18
 
 ### Added

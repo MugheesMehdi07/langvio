@@ -129,6 +129,11 @@ def test_failed_results_are_not_indexed(index):
     )
     failed_detection = dict(IMAGE_RESULT, detections={"objects": [], "error": "boom"})
     assert build_documents(failed_explanation) == []
+    for msg in (
+        "Error analyzing the media: Qwen API request failed: HTTP 402",
+        "Error generating explanation: No valid response from LLM",
+    ):
+        assert build_documents(dict(IMAGE_RESULT, explanation=msg)) == []
     assert index.add_result(failed_detection) == 0
     assert index.count() == 0
 
