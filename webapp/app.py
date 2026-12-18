@@ -514,6 +514,14 @@ def process_media():
         return redirect(url_for("index"))
 
 
+@app.template_filter("original_name")
+def original_name(filename):
+    """Strip the '<timestamp>_<uuid>_' prefix added to uploaded files."""
+    import re
+
+    return re.sub(r"^\d+_[0-9a-f]{32}_", "", filename or "")
+
+
 @app.route("/search")
 def search_media():
     query = request.args.get("q", "").strip()

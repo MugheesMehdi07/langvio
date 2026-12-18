@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.15 - 2026-12-18
+
+### Added
+- README demo GIFs of vector search (`assets/langvio-search-demo.gif`) and a full analyze-then-search walkthrough (`assets/langvio-walkthrough.gif`).
+
+### Changed
+- Web app search results show the original file name instead of the internal upload name; footer year updated.
+
 ## 0.0.14 - 2026-12-18
 
 ### Fixed

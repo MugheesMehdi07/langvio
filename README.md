@@ -19,7 +19,7 @@
 
 ## ✨ What is Langvio?
 
-Langvio bridges the gap between **human language** and **computer vision**. Ask questions about images and videos in plain English, and get intelligent analysis powered by Qwen-VL — a vision-language model that parses queries, grounds objects, describes scenes, and generates explanations through separate model calls. The current source version is **0.0.14** (Python **3.10–3.12**).
+Langvio bridges the gap between **human language** and **computer vision**. Ask questions about images and videos in plain English, and get intelligent analysis powered by Qwen-VL — a vision-language model that parses queries, grounds objects, describes scenes, and generates explanations through separate model calls. The current source version is **0.0.15** (Python **3.10–3.12**).
 
 ### 🎯 Key Features
 
@@ -164,6 +164,10 @@ python run_server.py
 Open [http://localhost:5001](http://localhost:5001). The launcher disables debug mode and the reloader. The UI accepts PNG/JPG/JPEG images and MP4/MOV/AVI/WebM videos up to 100 MB, displays explanations and summary statistics, and provides annotated results. Video playback uses the FFmpeg binary bundled with `imageio-ffmpeg` for browser-compatible encoding. For local inference, install `".[webapp,vlm]"` instead.
 
 ### Vector Search
+
+![Searching analyzed media in plain English](https://raw.githubusercontent.com/MugheesMehdi07/langvio/master/assets/langvio-search-demo.gif)
+
+Ask in plain English and get the matching videos and images back, with the seconds each object appears. The GIF above is the web app's Search page; [the full walkthrough](https://raw.githubusercontent.com/MugheesMehdi07/langvio/master/assets/langvio-walkthrough.gif) shows analyzing a video and then searching it.
 
 Turn every analysis into a searchable library. Search needs `pip install "langvio[search]"`; it runs locally, with no extra API key.
 

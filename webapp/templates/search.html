@@ -44,7 +44,7 @@
             <div class="d-flex justify-content-between">
               <h5 class="card-title mb-1">
                 <a href="{{ url_for('uploaded_file', filename=fname) }}" target="_blank">
-                  {{ hit.metadata.get('media_name', fname) }}
+                  {{ hit.metadata.get('media_name', fname)|original_name }}
                 </a>
                 <span class="badge bg-secondary">{{ hit.media_type }}</span>
                 <span class="badge bg-info text-dark">{{ hit.kind }}</span>
