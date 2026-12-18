@@ -2,7 +2,7 @@
 
 Welcome to **Langvio** - a powerful Python framework that connects large language models (LLMs) with computer vision models to enable natural language visual analysis.
 
-**Version:** 0.0.15 | **Python:** 3.10+ | **License:** MIT
+**Version:** 0.0.16 | **Python:** 3.10+ | **License:** MIT
 
 ## What is Langvio?
 

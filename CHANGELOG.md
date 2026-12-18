@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.16 - 2026-12-18
+
+### Changed
+- README rewritten around the current Qwen-VL + vector search implementation: removed legacy YOLO-World / ByteTracker material and old example outputs, refreshed install, CLI and Python commands, and expanded the architecture diagram.
+
 ## 0.0.15 - 2026-12-18
 
 ### Added
