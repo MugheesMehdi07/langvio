@@ -1,61 +1,126 @@
 # Default langvio configuration
-# Note: API keys should be provided through environment variables
-
+# Note: API keys must be provided through environment variables, never here.
+#
+# Backend (default "auto"): when OPENROUTER_API_KEY (or QWEN_API_KEY) is set in
+# your environment / .env file, every qwen processor below talks to a hosted
+# Qwen-VL model over an OpenAI-compatible API. Without a key langvio downloads
+# the weights and runs them in-process instead - that needs
+# `pip install langvio[vlm]`. Set backend: "api" / "local" (or
+# LANGVIO_BACKEND=api / local) to force one regardless of the key.
+#
+# API options per model entry: api_model, api_base_url, api_key_env,
+# api_extra_body, api_timeout, api_max_retries; or env QWEN_API_MODEL /
+# QWEN_API_BASE_URL / QWEN_API_KEY. Default: qwen/qwen3-vl-30b-a3b-instruct on
+# OpenRouter. The `model_name` entries below apply to the local backend only.
 llm:
-  default: "gemini"
+  default: "qwen"
   models:
-    gemini:
-      model_name: "gemini-2.0-flash"
+    qwen:
+      model_name: "Qwen/Qwen2.5-VL-3B-Instruct"
+      api_model: "qwen/qwen3-vl-30b-a3b-instruct"
       model_kwargs:
         temperature: 0.2
-        max_tokens: 1024
+        max_new_tokens: 1024
 
-    gpt-3:
-      model_name: "gpt-3.5-turbo"
+    qwen-3b:
+      model_name: "Qwen/Qwen2.5-VL-3B-Instruct"
+      api_model: "qwen/qwen3-vl-8b-instruct"
       model_kwargs:
-        temperature: 0.0
-        max_tokens: 1024
+        temperature: 0.2
+        max_new_tokens: 1024
 
-    gpt-4:
-      model_name: "gpt-4-turbo"
+    qwen-7b:
+      model_name: "Qwen/Qwen2.5-VL-7B-Instruct"
+      api_model: "qwen/qwen3-vl-30b-a3b-instruct"
       model_kwargs:
-        temperature: 0.1
-        max_tokens: 2048
+        temperature: 0.2
+        max_new_tokens: 1024
+
+    qwen2-vl-7b:
+      model_name: "Qwen/Qwen2-VL-7B-Instruct"
+      api_model: "qwen/qwen2.5-vl-72b-instruct"
+      model_kwargs:
+        temperature: 0.2
+        max_new_tokens: 1024
 
 vision:
-  default: "yolo_world_v2_m"  # YOLO-World medium model
+  # Vision layer: Qwen-VL grounding (the same model as the llm layer above).
+  default: "qwen_vlm"
   models:
-    yolo_world_v2_s:  # YOLO-World small - fastest
-      type: "yolo_world"
-      model_name: "yolov8s-worldv2"
-      confidence: 0.5
-      track_thresh: 0.5
-      track_buffer: 30
-      match_thresh: 0.8
+    qwen_vlm:
+      type: "vlm"
+      api_model: "qwen/qwen3-vl-30b-a3b-instruct"
+      model_name: "Qwen/Qwen2.5-VL-3B-Instruct"  # local backend only
+      confidence: 0.9          # VLM gives no per-box score; assigned to every box
+      max_image_size: 1024     # Longest side fed to the model (larger is slower and less stable)
+      max_new_tokens: 1024
+      max_video_frames: 24     # Max keyframes analysed per video (seconds per frame)
+      keyframes_per_second: 1.0  # Boxes are interpolated between keyframes
+      scene_description: true  # VLM describes the scene for the explanation step
+      scene_frames: 4
+      nms_iou: 0.6
+      api_concurrency: 4       # Parallel keyframe requests (API backend)
+      optical_flow: true       # Follow boxes between keyframes with optical flow (CPU only)
+      flow_size: 640           # Longest side of the frames used for optical flow
+      auto_vocabulary: true    # No objects named in the query: suggest consistent label names per video (1 extra call)
+      repetition_min_run: 5    # Drop runs of this many edge-to-edge VLM boxes (0 = off)
+      match_views: 2           # "person wearing glasses": crops per tracked object shown to the VLM
+      match_batch_size: 12     # Tracked objects checked per extra VLM call
+
+    qwen_vlm_3b:
+      type: "vlm"
+      api_model: "qwen/qwen3-vl-8b-instruct"
+      model_name: "Qwen/Qwen2.5-VL-3B-Instruct"
+      confidence: 0.9
+      max_image_size: 1024
+      max_new_tokens: 1024
+      max_video_frames: 24
+
+    qwen_vlm_7b:
+      type: "vlm"
+      api_model: "qwen/qwen3-vl-235b-a22b-instruct"
+      model_name: "Qwen/Qwen2.5-VL-7B-Instruct"
+      confidence: 0.9
+      max_image_size: 1024
+      max_new_tokens: 1024
+      max_video_frames: 24
+
+    # Legacy YOLO models (require ultralytics)
+    yolo11n:  # Fastest YOLO11 model
+      type: "yolo"
+      model_path: "yolo11n.pt"
+      confidence: 0.8
+      model_type: "yolo"
       
-    yolo_world_v2_m:  # YOLO-World medium - balanced (default)
-      type: "yolo_world"
-      model_name: "yolov8m-worldv2"
-      confidence: 0.45
-      track_thresh: 0.3
-      track_buffer: 70
-      match_thresh: 0.6
+    yoloe:
+      type: "yolo"
+      model_path: "yoloe-11s-seg-pf.pt"  # YOLOe nano - fastest
+      confidence: 0.8
+      model_type: "yoloe"
 
-    yolo_world_v2_l:  # YOLO-World large - most accurate
-      type: "yolo_world"
-      model_name: "yolov8l-worldv2"
-      confidence: 0.5
-      track_thresh: 0.5
-      track_buffer: 30
-      match_thresh: 0.8
+    yoloe_medium:
+        type: "yolo"
+        model_path: "yoloe-11m-seg-pf.pt"  # YOLOe medium - balanced
+        confidence: 0.5
+        model_type: "yoloe"
 
-    yolo_world_v2x:  # YOLO-World extra large - highest accuracy
-      type: "yolo_world"
-      model_name: "yolov8x-worldv2"
+    yoloe_large:
+        type: "yolo"
+        model_path: "yoloe-11l-seg-pf.pt"  # YOLOe extra large - most accurate
+        confidence: 0.5
+        model_type: "yoloe"
+    yolo:
+      type: "yolo"
+      model_path: "yolo11n.pt"  # Default: smallest/fastest model
+      confidence: 0.7
+    yolo_medium:
+      type: "yolo"
+      model_path: "yolo11m.pt"  # Medium model - balanced
       confidence: 0.5
-      track_thresh: 0.5
-      track_buffer: 30
-      match_thresh: 0.8
+    yolo_large:
+      type: "yolo"
+      model_path: "yolo11x.pt"  # Large model - most accurate
+      confidence: 0.5
 
 media:
   output_dir: "./output"

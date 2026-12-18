@@ -5,9 +5,11 @@ Updated to handle the new Langvio result format
 
 import logging
 import os
+import sys
 import time
 import uuid
 import subprocess
+from pathlib import Path
 from flask import (
     Flask,
     flash,
@@ -18,15 +20,19 @@ from flask import (
     url_for,
 )
 from werkzeug.utils import secure_filename
-# for video re-encoding import imageio_ffmpeg
-import imageio_ffmpeg
-os.environ["PATH"] += os.pathsep + os.path.dirname(imageio_ffmpeg.get_ffmpeg_exe())
-import imageio_ffmpeg
-print(imageio_ffmpeg.get_ffmpeg_exe())
 
-# Import langvio
-from langvio import create_pipeline
-from langvio.config import Config
+# Video re-encoding uses the ffmpeg binary bundled with imageio-ffmpeg.
+import imageio_ffmpeg
+
+os.environ["PATH"] += os.pathsep + os.path.dirname(imageio_ffmpeg.get_ffmpeg_exe())
+
+# Use the langvio package from this repository, not an older copy installed in
+# site-packages (pre-0.1.0 releases expect OpenAI/Gemini providers).
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, REPO_ROOT)
+
+import langvio  # noqa: E402
+from langvio import create_pipeline  # noqa: E402
 
 # Configure logging
 logging.basicConfig(
@@ -52,23 +58,27 @@ app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 app.config["RESULTS_FOLDER"] = RESULTS_FOLDER
 app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024  # 100MB max-limit
 
+# Qwen-VL handles both the language and the vision layer. The backend (hosted
+# API with OPENROUTER_API_KEY, else local weights via langvio[vlm]) is chosen
+# by langvio itself; see LANGVIO_BACKEND in .env.template.
+LLM_NAME = os.environ.get("LANGVIO_DEFAULT_LLM", "qwen")
+VISION_NAME = os.environ.get("LANGVIO_DEFAULT_VISION", "qwen_vlm")
+
+
+SEARCH_INDEX_DIR = os.environ.get(
+    "LANGVIO_SEARCH_DIR",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "search_index"),
+)
+
 
 # Initialize Langvio pipeline once
 def create_langvio_pipeline():
     try:
-        # Create config with good defaults
-        config = Config()
+        pipeline = create_pipeline(llm_name=LLM_NAME, vision_name=VISION_NAME)
 
-        # Higher confidence for better visualization
-        # Automatically set confidence for any YOLO-based model
-        for model_key in config.config["vision"]["models"]:
-            if model_key.startswith(("yolo_world", "yoloe", "yolo")):
-                config.config["vision"]["models"][model_key]["confidence"] = 0.5
-
-
-        # Set visualization options
-        config.config["media"]["output_dir"] = app.config["RESULTS_FOLDER"]
-        config.config["media"]["visualization"] = {
+        # Results go to the webapp's folder, with web-friendly visualization.
+        pipeline.config.config["media"]["output_dir"] = app.config["RESULTS_FOLDER"]
+        pipeline.config.config["media"]["visualization"] = {
             "box_color": [0, 120, 255],  # Orange boxes
             "text_color": [255, 255, 255],  # White text
             "line_thickness": 2,  # Line thickness
@@ -76,16 +86,17 @@ def create_langvio_pipeline():
             "show_confidence": False,  # Hide confidence to reduce clutter
         }
 
-        # Try to use the best available model
-        for model in ["yolo_world_v2_m", "yolo_world_v2_s", "yolo_world_v2_l", "yolo_world_v2_x","yoloe_large", "yoloe", "yolo"]:
-            if model in config.config["vision"]["models"]:
-                pipeline = create_pipeline(vision_name=model)
-                logger.info(f"Created pipeline with model: {model}")
-                return pipeline
+        # Vector search is optional: enabled when langvio[search] is installed.
+        try:
+            pipeline.enable_search(SEARCH_INDEX_DIR)
+            logger.info(f"Vector search enabled (index: {SEARCH_INDEX_DIR})")
+        except ImportError:
+            logger.info('Vector search disabled (pip install "langvio[search]")')
 
-        # Fallback to default
-        pipeline = create_pipeline()
-        logger.info("Created pipeline with default model")
+        logger.info(
+            f"Created langvio {langvio.__version__} pipeline "
+            f"(LLM: {LLM_NAME}, vision: {VISION_NAME})"
+        )
         return pipeline
     except Exception as e:
         logger.error(f"Error creating pipeline: {e}")
@@ -96,6 +107,9 @@ def create_langvio_pipeline():
 pipeline = create_langvio_pipeline()
 
 def ensure_browser_safe_video(input_path):
+    if imageio_ffmpeg is None:
+        print("[Warning] imageio_ffmpeg not available, skipping video re-encoding")
+        return input_path
     output_path = input_path.replace(".mp4", "_browser.mp4")
     ffmpeg_path = imageio_ffmpeg.get_ffmpeg_exe()
     cmd = [ffmpeg_path, "-i", input_path, "-vcodec", "libx264", "-acodec", "aac", output_path]
@@ -146,6 +160,7 @@ def extract_image_stats(detections):
 
     # Notable patterns
     stats["notable_patterns"] = summary.get("notable_patterns", [])
+    stats["scene_description"] = summary.get("scene_description", "")
 
     return stats
 
@@ -181,7 +196,13 @@ def extract_video_stats(detections):
             "flow_direction": counting.get("flow_direction", "unknown"),
             "by_object_type": counting.get("by_object_type", {}),
             "most_active_type": counting.get("most_active_type", None),
+            "estimated_objects": counting.get("estimated_objects", {}),
+            "max_simultaneous": counting.get("max_simultaneous", {}),
+            "confirmed_objects": counting.get("confirmed_objects", {}),
+            "unique_objects": counting.get("unique_objects", {}),
         }
+
+    stats["scene_description"] = summary.get("scene_description", "")
 
     # Speed analysis
     speed = summary.get("speed_analysis", {})
@@ -232,7 +253,9 @@ def extract_video_stats(detections):
     if processing_info:
         stats["frames_analyzed"] = processing_info.get("frames_analyzed", 0)
         stats["total_frames"] = processing_info.get("total_frames", 0)
-        stats["yolo_world_enabled"] = processing_info.get("yolo_world_enabled", False)
+        stats["detector"] = processing_info.get("detector") or (
+            "YOLO-World" if processing_info.get("yolo_world_enabled") else "Basic"
+        )
 
     return stats
 
@@ -241,28 +264,57 @@ def get_object_counts_from_detections(detections, is_video_file):
     """Extract object counts from the new detection format"""
     object_counts = {}
 
+    estimated = detections.get("summary", {}).get("counting_analysis", {}).get(
+        "estimated_objects"
+    )
+    if is_video_file and estimated:
+        return dict(sorted(estimated.items(), key=lambda kv: kv[1], reverse=True))
+
     if is_video_file:
-        # For videos, look in summary -> object_analysis or frame_detections
-        summary = detections.get("summary", {})
-        object_analysis = summary.get("object_analysis", {})
-
-        if object_analysis.get("object_characteristics"):
-            # Use object characteristics data
-            for obj_type, chars in object_analysis["object_characteristics"].items():
-                object_counts[obj_type] = chars.get("total_instances", 0)
-        else:
-            # Fallback: count from frame detections
-            frame_detections = detections.get("frame_detections", {})
-            from collections import Counter
-
-            all_objects = Counter()
-
-            for frame_key, frame_dets in frame_detections.items():
-                for det in frame_dets:
-                    if "label" in det:
-                        all_objects[det["label"]] += 1
-
-            object_counts = dict(all_objects.most_common())
+        frame_detections = detections.get("frame_detections", {})
+        from collections import defaultdict, Counter
+        frame_count_distributions = defaultdict(list)
+        
+        for frame_key, frame_dets in frame_detections.items():
+            # Count unique track_ids per label in this frame
+            frame_counts = defaultdict(set)
+            for det in frame_dets:
+                if "label" not in det:
+                    continue
+                label = det["label"]
+                track_id = det.get("track_id") or det.get("object_id") or f"{frame_key}_{det.get('id', 'unknown')}"
+                frame_counts[label].add(track_id)
+            
+            # Store the count for this frame for each label
+            for label, track_set in frame_counts.items():
+                frame_count_distributions[label].append(len(track_set))
+        
+        # Use a robust counting method for each object type
+        object_counts = {}
+        for label, counts in frame_count_distributions.items():
+            if not counts:
+                continue
+            
+            count_freq = Counter(counts)
+            max_count = max(counts)
+            mode_count = count_freq.most_common(1)[0][0]
+            
+            
+            if count_freq[max_count] >= 2:
+                # Max count appears multiple times - use it (reliable)
+                object_counts[label] = max_count
+            elif max_count > mode_count * 1.5:
+                # Max is significantly higher than mode - likely accurate despite appearing once
+                # This handles cases where objects appear together but tracking is inconsistent
+                object_counts[label] = max_count
+            else:
+                # Find the highest count that appears in at least 2 frames
+                consistent_count = mode_count  # Default to mode
+                for count in sorted(count_freq.keys(), reverse=True):
+                    if count_freq[count] >= 2:
+                        consistent_count = count
+                        break
+                object_counts[label] = consistent_count
     else:
         # For images, look in summary -> object_distribution -> by_type
         summary = detections.get("summary", {})
@@ -380,13 +432,11 @@ def process_media():
                 # For videos, get a sample from frame detections
                 frame_detections = detections.get("frame_detections", {})
                 if frame_detections:
-                    # Get objects from the first few frames
-                    sample_frames = list(frame_detections.keys())[:3]
                     seen_objects = set()
 
-                    for frame_key in sample_frames:
+                    for frame_key in sorted(frame_detections.keys(), key=int):
                         for det in frame_detections[frame_key]:
-                            obj_signature = f"{det.get('label', 'unknown')}_{det.get('object_id', 'unknown')}"
+                            obj_signature = f"{det.get('label', 'unknown')}_{det.get('track_id', det.get('object_id', 'unknown'))}"
                             if obj_signature not in seen_objects:
                                 detailed_objects.append(
                                     {
@@ -442,7 +492,11 @@ def process_media():
                 query_params=query_params,
                 # Additional context
                 task_type=query_params.get("task_type", "identification"),
-                target_objects=query_params.get("target_objects", []),
+                target_objects=(
+                    [query_params["target_description"]]
+                    if query_params.get("target_description")
+                    else query_params.get("target_objects", [])
+                ),
                 requested_attributes=query_params.get("attributes", []),
             )
 
@@ -460,6 +514,37 @@ def process_media():
         return redirect(url_for("index"))
 
 
+@app.template_filter("original_name")
+def original_name(filename):
+    """Strip the '<timestamp>_<uuid>_' prefix added to uploaded files."""
+    import re
+
+    return re.sub(r"^\d+_[0-9a-f]{32}_", "", filename or "")
+
+
+@app.route("/search")
+def search_media():
+    query = request.args.get("q", "").strip()
+    media_type = request.args.get("type") or None
+    enabled = pipeline is not None and pipeline.search_index is not None
+    hits, error = [], None
+    if query and enabled:
+        try:
+            hits = pipeline.search(query, n_results=10, media_type=media_type)
+        except Exception as e:
+            logger.error(f"Search failed: {e}")
+            error = str(e)
+    return render_template(
+        "search.html",
+        query=query,
+        media_type=media_type or "",
+        hits=hits,
+        enabled=enabled,
+        error=error,
+        indexed=pipeline.search_index.count() if enabled else 0,
+    )
+
+
 @app.route("/uploads/<filename>")
 def uploaded_file(filename):
     return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
@@ -471,10 +556,12 @@ def result_file(filename):
 
 
 if __name__ == "__main__":
-    # Check if pipeline was created successfully
     if pipeline is None:
-        logger.error(
-            "Failed to initialize Langvio pipeline. Check if Langvio is installed correctly."
+        raise SystemExit(
+            "Failed to initialize the langvio pipeline. Set OPENROUTER_API_KEY in "
+            ".env for the hosted Qwen API, or pip install 'langvio[vlm]' to run "
+            "Qwen-VL locally."
         )
-    else:
-        app.run(debug=True, host="0.0.0.0", port=5001)
+    # No reloader: it would start a second process and build the pipeline
+    # (and load the local model) twice.
+    app.run(debug=True, host="0.0.0.0", port=5001, use_reloader=False)

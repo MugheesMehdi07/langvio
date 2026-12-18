@@ -4,10 +4,10 @@ Enhanced utility functions for LLM processing with YOLO-World + ByteTracker inte
 
 import json
 import re
-from typing import Any, Counter, Dict, List, Tuple
+from typing import Any, Counter, Dict, List, Optional, Tuple
 
 
-def process_image_detections_and_format_summary(
+def process_image_detections_and_format_summary(  # noqa: C901
     detections: Dict[str, Any], query_params: Dict[str, Any]
 ) -> Tuple[str, Dict[str, Dict[str, Any]]]:
     """
@@ -20,14 +20,19 @@ def process_image_detections_and_format_summary(
     Returns:
         Tuple of (formatted_summary, detection_map)
     """
-    detection_map = {}
+    detection_map: Dict[str, Dict[str, Any]] = {}
 
     # Extract objects list
     objects = detections.get("objects", [])
     summary_info = detections.get("summary", {})
 
+    match_note = _query_match_note(summary_info.get("query_match"))
     if not objects:
         summary_text = "No objects detected in the image"
+        if match_note:
+            summary_text += f"\n{match_note}"
+        if summary_info.get("scene_description"):
+            summary_text += f"\nScene Description: {summary_info['scene_description']}"
         return summary_text, {}
 
     # Build detection map from objects
@@ -43,6 +48,12 @@ def process_image_detections_and_format_summary(
 
     # Header
     summary_parts.append("# Image Analysis Summary")
+
+    scene = summary_info.get("scene_description")
+    if scene:
+        summary_parts.append(f"Scene Description: {scene}")
+    if match_note:
+        summary_parts.append(match_note)
 
     # Basic info from summary
     image_info = summary_info.get("image_info", {})
@@ -123,7 +134,28 @@ def process_image_detections_and_format_summary(
     return "\n".join(summary_parts), detection_map
 
 
-def format_video_summary(
+def _query_match_note(match: Optional[Dict[str, Any]]) -> str:
+    """Tell the explanation which objects fit a descriptive query."""
+    if not match:
+        return ""
+    description = match.get("description", "")
+    matched = match.get("matched")
+    if matched is None:
+        return (
+            f'The user asked about "{description}", but the objects could not be '
+            "checked against that description; the results below cover every "
+            "detected object, so do not claim which of them match."
+        )
+    if not matched:
+        return f'No detected object matches "{description}". Say that none was found.'
+    of = f" of {match['candidates']} detected" if match.get("candidates") else ""
+    return (
+        f'{matched}{of} matched "{description}". Everything below describes only '
+        "the matching objects; the others were left out."
+    )
+
+
+def format_video_summary(  # noqa: C901
     video_results: Dict[str, Any], parsed_query: Dict[str, Any]
 ) -> str:
     """
@@ -161,10 +193,31 @@ def format_video_summary(
                 f"Primary Objects: {', '.join(video_info['primary_objects'][:5])}"
             )
 
-    # === YOLO-WORLD + BYTETRACKER COUNTING RESULTS (PRIORITY SECTION) ===
+    scene = summary.get("scene_description")
+    if scene:
+        summary_parts.append("\n## 🎬 SCENE DESCRIPTION (from keyframes)")
+        summary_parts.append(scene)
+
+    match_note = _query_match_note(summary.get("query_match"))
+    if match_note:
+        summary_parts.append("\n## REQUESTED OBJECTS")
+        summary_parts.append(match_note)
+
+    # === OBJECT COUNTING RESULTS (PRIORITY SECTION) ===
     counting = summary.get("counting_analysis", {})
     if counting:
-        summary_parts.append("\n## 🎯 YOLO-WORLD OBJECT COUNTING ANALYSIS")
+        summary_parts.append("\n## 🎯 OBJECT COUNTING ANALYSIS")
+        peak = counting.get("max_simultaneous", {})
+        estimated = counting.get("estimated_objects", {})
+        for obj_type, n in estimated.items():
+            summary_parts.append(
+                f"**{obj_type.upper()} COUNT:** about {n} distinct in the video "
+                f"(up to {peak.get(obj_type, 0)} visible at the same time)"
+            )
+        if estimated:
+            summary_parts.append(
+                "Report exactly these counts; do not invent or add up other totals."
+            )
         summary_parts.append(
             f"**BOUNDARY CROSSINGS:** {counting.get('total_crossings', 0)} total events"
         )
@@ -407,15 +460,47 @@ def format_video_summary(
         f"**Analysis Coverage:** {processing_info.get('frames_analyzed', 0)}/"
         f"{processing_info.get('total_frames', 0)} frames"
     )
-    summary_parts.append(
-        f"**YOLO-World Enhanced:** "
-        f"{'✅ YES' if processing_info.get('yolo_world_enabled') else '❌ NO'}"
+    detector = processing_info.get("detector") or (
+        "YOLO-World" if processing_info.get("yolo_world_enabled") else "unknown"
     )
+    summary_parts.append(f"**Detector:** {detector}")
     summary_parts.append(
         f"**Analysis Type:** {processing_info.get('analysis_type', 'unknown').upper()}"
     )
 
     return "\n".join(summary_parts)
+
+
+_FRAME_PHRASE = re.compile(
+    r"\s*\b(across|in|throughout|over|between)\s+(the\s+|all\s+|different\s+|"
+    r"various\s+|these\s+)?(key)?frames\b",
+    re.IGNORECASE,
+)
+_FRAME_WORD = re.compile(r"\b(key)?frames?\b", re.IGNORECASE)
+
+
+def to_general_video_summary(text: str) -> str:
+    """
+    Turn a video explanation into plain prose without frame-by-frame content.
+
+    Small local models often ignore the "no frame-by-frame" instruction, so
+    bullet lists and sentences referencing frames are removed here.
+    """
+    # Split inline bullet lists ("... summary: - Frame 1: ... - Frame 2: ...").
+    segments = re.split(r"(?:^|\s)(?:[-•*]|\d+[.)])\s+", text.strip())
+    sentences: List[str] = []
+    for segment in segments:
+        sentences.extend(re.split(r"(?<=[.!?])\s+", segment.strip()))
+
+    kept = []
+    for sentence in sentences:
+        sentence = _FRAME_PHRASE.sub("", sentence).strip()
+        if not sentence or sentence.endswith(":") or _FRAME_WORD.search(sentence):
+            continue
+        kept.append(sentence)
+
+    cleaned = " ".join(kept).strip()
+    return cleaned or text.strip()
 
 
 def analyze_frame_activity(
@@ -464,10 +549,13 @@ def analyze_frame_activity(
     sorted_frames = sorted(frame_counts.items(), key=lambda x: x[1], reverse=True)
 
     for frame_num, count in sorted_frames[:10]:  # Top 10 most active frames
-        types = frame_types.get(frame_num, {})
-        types_str = ", ".join(
-            [f"{obj_type}({cnt})" for obj_type, cnt in types.most_common(3)]
-        )
+        types: Any = frame_types.get(frame_num, {})
+        if hasattr(types, "most_common"):
+            types_str = ", ".join(
+                [f"{obj_type}({cnt})" for obj_type, cnt in types.most_common(3)]
+            )
+        else:
+            types_str = str(types)
 
         activity_timeline.append(
             {"frame": frame_num, "count": count, "types": types_str}
@@ -568,7 +656,7 @@ def create_frame_summary_for_llm(
     return "\n".join(summary_parts)
 
 
-def extract_object_ids(highlight_text: str) -> List[str]:
+def extract_object_ids(highlight_text: str) -> List[str]:  # noqa: C901
     """
     Extract object IDs from highlight text, handling various formats.
 
@@ -699,7 +787,7 @@ def parse_explanation_response(
     return explanation_text, highlight_objects
 
 
-def format_enhanced_video_summary(
+def format_enhanced_video_summary(  # noqa: C901
     video_results: Dict[str, Any], parsed_query: Dict[str, Any]
 ) -> str:
     """
@@ -886,7 +974,9 @@ def format_enhanced_video_summary(
         )
 
     if parsed_query.get("count_objects"):
-        summary_parts.append("Counting Analysis: Requested (results from YOLO-World above)")
+        summary_parts.append(
+            "Counting Analysis: Requested (results from YOLO-World above)"
+        )
 
     # Processing metadata
     processing_info = video_results.get("processing_info", {})

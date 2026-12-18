@@ -2,13 +2,34 @@
 Configuration management for langvio
 """
 
+import logging
 import os
 from typing import Any, Dict, Optional
 
-import yaml
+import yaml  # type: ignore[import-untyped]
 from dotenv import load_dotenv
 
-load_dotenv()  # Load environment variables from .env
+# Load environment variables from .env file if present
+# Try to find .env file in multiple locations:
+# 1. Current working directory
+# 2. langvio package directory
+# 3. Parent directory (project root)
+env_paths = [
+    os.path.join(os.getcwd(), ".env"),  # Current working directory
+    os.path.join(os.path.dirname(__file__), "..", ".env"),  # langvio/.env
+    os.path.join(os.path.dirname(__file__), "..", "..", ".env"),  # project root/.env
+]
+
+for env_path in env_paths:
+    if os.path.exists(env_path):
+        load_dotenv(env_path, override=True)
+        break
+else:
+    # If no .env file found, try default load_dotenv() behavior
+    load_dotenv(override=True)
+
+# Initialize logger for configuration module
+logger = logging.getLogger(__name__)
 
 
 class Config:
@@ -24,7 +45,7 @@ class Config:
             config_path: Path to a YAML configuration file
         """
         # Initialize empty config
-        self.config = {}
+        self.config: Dict[str, Any] = {}
 
         # First load default config
         self._load_default_config()
@@ -32,6 +53,9 @@ class Config:
         # Then load user config if provided
         if config_path and os.path.exists(config_path):
             self.load_config(config_path)
+
+        # Finally, override with environment variables if set
+        self._apply_environment_overrides()
 
     def _load_default_config(self) -> None:
         """Load the default configuration from default_config.yaml"""
@@ -45,55 +69,68 @@ class Config:
                 # Fallback default configuration if file doesn't exist
                 self.config = {
                     "llm": {
-                        "default": "gemini",
+                        "default": "qwen",
                         "models": {
-                            "gemini": {
-                                "model_name": "gemini-pro",
-                                "model_kwargs": {"temperature": 0.2},
+                            "qwen": {
+                                "model_name": "Qwen/Qwen2.5-VL-3B-Instruct",
+                                "model_kwargs": {
+                                    "temperature": 0.2,
+                                    "max_new_tokens": 1024,
+                                },
                             },
-                            "gpt": {
-                                "model_name": "gpt-3.5-turbo",
-                                "model_kwargs": {"temperature": 0.0},
+                            "qwen-7b": {
+                                "model_name": "Qwen/Qwen2.5-VL-7B-Instruct",
+                                "model_kwargs": {
+                                    "temperature": 0.2,
+                                    "max_new_tokens": 1024,
+                                },
                             },
                         },
                     },
-                "vision":
-                  {
-                    "default": "yolo_world_v2_m",  # YOLO-World medium as default
-                   "models": {
-                     "yolo_world_v2_s": {  # small model – fastest
-                        "type": "yolo_world",
-                        "model_name": "yolov8s-worldv2",
-                        "confidence": 0.5,
-                        "track_thresh": 0.5,
-                        "track_buffer": 30,
-                        "match_thresh": 0.8,
-                    },
-                    "yolo_world_v2_m": {  # medium model – balanced
-                        "type": "yolo_world",
-                        "model_name": "yolov8m-worldv2",
-                        "confidence": 0.45,
-                        "track_thresh": 0.3,
-                        "track_buffer": 70,
-                        "match_thresh": 0.6,
-                    },
-                    "yolo_world_v2_l": {  # large model – most accurate
-                        "type": "yolo_world",
-                        "model_name": "yolov8l-worldv2",
-                        "confidence": 0.5,
-                        "track_thresh": 0.5,
-                        "track_buffer": 30,
-                        "match_thresh": 0.8,
-                    },
-                    "yolo_world_v2_x": {  # extra-large model – highest accuracy
-                        "type": "yolo_world",
-                        "model_name": "yolov8x-worldv2",
-                        "confidence": 0.5,
-                        "track_thresh": 0.5,
-                        "track_buffer": 30,
-                        "match_thresh": 0.8,
-                     },
-                     }
+                    "vision": {
+                        "default": "qwen_vlm",
+                        "models": {
+                            "qwen_vlm": {
+                                "type": "vlm",
+                                "model_name": "Qwen/Qwen2.5-VL-3B-Instruct",
+                                "confidence": 0.9,
+                                "max_image_size": 1024,
+                                "max_new_tokens": 1024,
+                                "max_video_frames": 24,
+                            },
+                            "yolo_world_v2_s": {  # small model – fastest
+                                "type": "yolo_world",
+                                "model_name": "yolov8s-worldv2",
+                                "confidence": 0.5,
+                                "track_thresh": 0.5,
+                                "track_buffer": 30,
+                                "match_thresh": 0.8,
+                            },
+                            "yolo_world_v2_m": {  # medium model – balanced
+                                "type": "yolo_world",
+                                "model_name": "yolov8m-worldv2",
+                                "confidence": 0.45,
+                                "track_thresh": 0.3,
+                                "track_buffer": 70,
+                                "match_thresh": 0.6,
+                            },
+                            "yolo_world_v2_l": {  # large model – most accurate
+                                "type": "yolo_world",
+                                "model_name": "yolov8l-worldv2",
+                                "confidence": 0.5,
+                                "track_thresh": 0.5,
+                                "track_buffer": 30,
+                                "match_thresh": 0.8,
+                            },
+                            "yolo_world_v2_x": {  # extra-large model – highest accuracy
+                                "type": "yolo_world",
+                                "model_name": "yolov8x-worldv2",
+                                "confidence": 0.5,
+                                "track_thresh": 0.5,
+                                "track_buffer": 30,
+                                "match_thresh": 0.8,
+                            },
+                        },
                     },
                     "media": {
                         "output_dir": "./output",
@@ -155,7 +192,7 @@ class Config:
             model_name = self.config["llm"]["default"]
 
         if model_name not in self.config["llm"]["models"]:
-            raise ValueError(f"LLM model '{model_name}' not found in configuration")
+            raise ValueError(f'LLM model "{model_name}" not found in configuration')
 
         return self.config["llm"]["models"][model_name]
 
@@ -173,7 +210,13 @@ class Config:
             model_name = self.config["vision"]["default"]
 
         if model_name not in self.config["vision"]["models"]:
-            raise ValueError(f"Vision model '{model_name}' not found in configuration")
+            # If model is not in config but might be registered, return empty config
+            # The registry will use its default kwargs
+            logger.warning(
+                f'Vision model "{model_name}" not found in configuration. '
+                f"Using default registry settings if available."
+            )
+            return {}
 
         return self.config["vision"]["models"][model_name]
 
@@ -203,6 +246,87 @@ class Config:
             LangSmith configuration dictionary
         """
         return self.config.get("langsmith", {})
+
+    def _apply_environment_overrides(self) -> None:
+        """Apply environment variable overrides to configuration."""
+        # Override default LLM from environment variable if set
+        env_default_llm = os.environ.get("LANGVIO_DEFAULT_LLM")
+        if env_default_llm and "llm" in self.config:
+            # Map common aliases to actual model names (matching factory registrations)
+            llm_alias_map = {
+                "vlm": "qwen",
+                "qwen": "qwen",
+                "qwen-3b": "qwen-3b",
+                "qwen-7b": "qwen-7b",
+                "qwen2-vl-7b": "qwen2-vl-7b",
+            }
+
+            # Use mapped name if available, otherwise use the env value directly
+            mapped_name = llm_alias_map.get(env_default_llm.lower(), env_default_llm)
+
+            # Check if mapped name exists in config models or is a valid registry name
+            if "models" in self.config["llm"]:
+                # First check if mapped_name exists in config
+                if mapped_name in self.config["llm"]["models"]:
+                    self.config["llm"]["default"] = mapped_name
+                    logger.info(
+                        f"Overriding default LLM from environment: "
+                        f"{env_default_llm} -> {mapped_name}"
+                    )
+                # Also check if the original env value exists (for direct model names)
+                elif env_default_llm in self.config["llm"]["models"]:
+                    self.config["llm"]["default"] = env_default_llm
+                    logger.info(
+                        f"Overriding default LLM from environment: "
+                        f"{env_default_llm} -> {env_default_llm}"
+                    )
+                # If it's a valid alias, set it anyway (registry will handle it)
+                elif mapped_name in llm_alias_map.values():
+                    self.config["llm"]["default"] = mapped_name
+                    logger.info(
+                        f"Overriding default LLM from environment: "
+                        f"{env_default_llm} -> {mapped_name} (registry will handle)"
+                    )
+                else:
+                    available_models = list(
+                        self.config.get("llm", {}).get("models", {}).keys()
+                    )
+                    logger.warning(
+                        f"Environment variable LANGVIO_DEFAULT_LLM="
+                        f"'{env_default_llm}' does not match any configured "
+                        f"LLM model. Available models: {available_models}"
+                    )
+
+        # Override default vision model from environment variable
+        env_vision = os.getenv("LANGVIO_DEFAULT_VISION")
+        if env_vision:
+            # Model keys mix "_" and "-" (qwen_vlm, yolo11n), so try the value
+            # as given and then each normalized spelling.
+            lowered = env_vision.strip().lower().replace(" ", "_")
+            candidates = [
+                env_vision,
+                lowered,
+                lowered.replace("-", "_"),
+                lowered.replace("_", "-"),
+            ]
+            models = self.config.get("vision", {}).get("models", {})
+            match = next((name for name in candidates if name in models), None)
+
+            if match:
+                self.config["vision"]["default"] = match
+                logger.info(
+                    f"Overriding default vision model from environment: "
+                    f"{env_vision} -> {match}"
+                )
+            else:
+                available_models = list(
+                    self.config.get("vision", {}).get("models", {}).keys()
+                )
+                logger.warning(
+                    f"Environment variable LANGVIO_DEFAULT_VISION="
+                    f"'{env_vision}' does not match any configured vision "
+                    f"model. Available models: {available_models}"
+                )
 
     def save_config(self, config_path: str) -> None:
         """

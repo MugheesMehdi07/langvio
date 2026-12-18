@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Langvio - Search{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    <h2 class="mb-3"><i class="fas fa-search"></i> Search your analyzed media</h2>
+    {% if not enabled %}
+      <div class="alert alert-warning">
+        Vector search is not enabled. Install it with
+        <code>pip install "langvio[search]"</code> and restart the server.
+      </div>
+    {% else %}
+      <p class="text-muted">
+        Describe what you are looking for. {{ indexed }} item{{ '' if indexed == 1 else 's' }} indexed.
+      </p>
+      <form method="get" action="{{ url_for('search_media') }}" class="row g-2 mb-4">
+        <div class="col-md-7">
+          <input type="text" name="q" value="{{ query }}" class="form-control"
+                 placeholder="e.g. person in a yellow jacket" autofocus>
+        </div>
+        <div class="col-md-3">
+          <select name="type" class="form-select">
+            <option value="" {{ 'selected' if not media_type }}>Images and videos</option>
+            <option value="image" {{ 'selected' if media_type == 'image' }}>Images</option>
+            <option value="video" {{ 'selected' if media_type == 'video' }}>Videos</option>
+          </select>
+        </div>
+        <div class="col-md-2 d-grid">
+          <button class="btn btn-primary" type="submit">Search</button>
+        </div>
+      </form>
+
+      {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+      {% if query and not hits and not error %}
+        <div class="alert alert-info">No matches. Analyze some media first, then search.</div>
+      {% endif %}
+
+      {% for hit in hits %}
+        {% set fname = hit.metadata.get('media_path', '').replace('\\', '/').split('/')[-1] %}
+        <div class="card mb-3">
+          <div class="card-body">
+            <div class="d-flex justify-content-between">
+              <h5 class="card-title mb-1">
+                <a href="{{ url_for('uploaded_file', filename=fname) }}" target="_blank">
+                  {{ hit.metadata.get('media_name', fname)|original_name }}
+                </a>
+                <span class="badge bg-secondary">{{ hit.media_type }}</span>
+                <span class="badge bg-info text-dark">{{ hit.kind }}</span>
+                {% if hit.start_sec is not none %}
+                  <span class="badge bg-dark">{{ hit.start_sec }}s &ndash; {{ hit.end_sec }}s</span>
+                {% endif %}
+              </h5>
+              <span class="text-muted">{{ '%.0f' % (hit.score * 100) }}% match</span>
+            </div>
+            <p class="card-text mb-0" style="white-space: pre-line;">{{ hit.text }}</p>
+          </div>
+        </div>
+      {% endfor %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -11,7 +11,7 @@ import langvio
 
 # Use specific models
 pipeline = langvio.create_pipeline(
-    llm_name="gpt-4",           # OpenAI GPT-4
+    llm_name="qwen-7b",         # Local Qwen2.5-VL 7B model
     vision_name="yoloe_large"   # YOLOe large model
 )
 
@@ -22,51 +22,77 @@ pipeline = langvio.create_pipeline(config_path="my_config.yaml")
 ### Available Models
 
 **Vision Models:**
-- `yolo` - YOLO11 nano (fastest, good accuracy)
-- `yoloe` - YOLOe small (balanced speed/accuracy)
-- `yoloe_medium` - YOLOe medium (better accuracy)
-- `yoloe_large` - YOLOe large (best accuracy, slower)
+- `yolo_world_v2_s` - YOLO-World v2 small (fastest, good accuracy)
+- `yolo_world_v2_m` - YOLO-World v2 medium (balanced speed/accuracy, recommended default)
+- `yolo_world_v2_l` - YOLO-World v2 large (better accuracy)
+- `yolo_world_v2x` - YOLO-World v2 extra-large (best accuracy, slower)
+- `yolo11n` - YOLO11 nano (alias to YOLO-World v2 small, fastest)
+- `yolo` - YOLO11 alias (alias to YOLO-World v2 small)
+- `yoloe` - YOLOe alias (alias to YOLO-World v2 small)
+- `yoloe_medium` - YOLOe medium (alias to YOLO-World v2 medium)
+- `yoloe_large` - YOLOe large (alias to YOLO-World v2 large)
 
-**Language Models:**
-- `gpt-3.5` - OpenAI GPT-3.5 Turbo (fast, cost-effective)
-- `gpt-4` - OpenAI GPT-4 Turbo (best reasoning)
-- `gemini` - Google Gemini Pro (free tier available)
+**Note:** All vision models use YOLO-World v2 under the hood. The aliases (yolo11n, yoloe, etc.) map to YOLO-World v2 models for flexible object detection without predefined classes.
+
+**Language Models (local Qwen2.5-VL Vision Language Model):**
+- `qwen` or `qwen-3b` - Qwen/Qwen2.5-VL-3B-Instruct (default, smallest, fastest)
+- `qwen-7b` - Qwen/Qwen2.5-VL-7B-Instruct (larger, best reasoning)
+- `qwen2-vl-7b` - Qwen/Qwen2-VL-7B-Instruct (previous-generation 7B model)
+
+**Note:** All language models run locally via HuggingFace transformers - no API keys required. The first run downloads several GB of weights; a GPU is recommended, though CPU works but is slower.
 
 ## Configuration File
 
 Create a `config.yaml` file:
 
 ```yaml
-# Language Model Settings
+# Language Model Settings (local Qwen2.5-VL)
 llm:
-  default: "gemini"
+  default: "qwen"  # Default model
   models:
-    gemini:
-      model_name: "gemini-2.0-flash"
-      model_kwargs:
-        temperature: 0.2
-        max_tokens: 1024
-    
-    gpt-4:
-      model_name: "gpt-4-turbo"
+    qwen:
+      model_name: "Qwen/Qwen2.5-VL-3B-Instruct"
       model_kwargs:
         temperature: 0.1
-        max_tokens: 2048
+        max_new_tokens: 1024
+
+    qwen-7b:
+      model_name: "Qwen/Qwen2.5-VL-7B-Instruct"
+      model_kwargs:
+        temperature: 0.1
+        max_new_tokens: 2048
+
+    qwen2-vl-7b:
+      model_name: "Qwen/Qwen2-VL-7B-Instruct"
+      model_kwargs:
+        temperature: 0.1
+        max_new_tokens: 2048
 
 # Vision Model Settings
 vision:
-  default: "yoloe_large"
+  default: "yolo11n"  # Fastest default, or use "yolo_world_v2_m" for balanced
   models:
-    yoloe_large:
-      type: "yolo"
-      model_path: "yoloe-11l-seg-pf.pt"
-      confidence: 0.5
-      model_type: "yoloe"
+    yolo_world_v2_m:
+      type: "yolo_world"
+      model_name: "yolov8m-worldv2"
+      confidence: 0.45
+      track_thresh: 0.3
+      track_buffer: 70
+      match_thresh: 0.6
     
-    yolo_fast:
+    yolo_world_v2_s:
+      type: "yolo_world"
+      model_name: "yolov8s-worldv2"
+      confidence: 0.5
+      track_thresh: 0.5
+      track_buffer: 30
+      match_thresh: 0.8
+    
+    yolo11n:  # Alias for YOLO-World v2 small
       type: "yolo"
       model_path: "yolo11n.pt"
-      confidence: 0.5
+      confidence: 0.8
+      model_type: "yolo"
 
 # Output Settings
 media:
@@ -90,24 +116,24 @@ logging:
 ### For Speed (Real-time Applications)
 ```python
 pipeline = langvio.create_pipeline(
-    llm_name="gpt-3.5",      # Faster LLM
-    vision_name="yolo"       # Fastest vision model
+    llm_name="qwen",              # Smallest, fastest VLM (3B)
+    vision_name="yolo11n"          # Fastest vision model (or yolo_world_v2_s)
 )
 ```
 
 ### For Accuracy (Research/Analysis)
 ```python
 pipeline = langvio.create_pipeline(
-    llm_name="gpt-4",
-    vision_name="yoloe_large"
+    llm_name="qwen-7b",
+    vision_name="yolo_world_v2_l"  # Large model for best accuracy
 )
 ```
 
-### For Cost Optimization
+### For Resource Efficiency
 ```python
 pipeline = langvio.create_pipeline(
-    llm_name="gemini",       # Google's free tier
-    vision_name="yoloe"      # Good balance
+    llm_name="qwen",              # Smaller weights, lower memory
+    vision_name="yolo11n"          # Fastest model (or yolo_world_v2_m for balance)
 )
 ```
 
@@ -158,20 +184,20 @@ pipeline.config.config["media"]["output_dir"] = "/custom/output/path"
 
 ## Environment Variables
 
-Set these in your `.env` file or environment:
+No API keys are required - Qwen2.5-VL runs locally. Set these in your `.env` file or environment if you want to customize behavior:
 
 ```env
-# Required: LLM API Keys
-OPENAI_API_KEY=your_openai_key
-GOOGLE_API_KEY=your_google_key
+# Optional: HuggingFace cache location and token (for gated models)
+HF_HOME=/path/to/hf/cache
+HF_TOKEN=your_hf_token
 
 # Optional: Performance Settings
 CUDA_VISIBLE_DEVICES=0          # Use specific GPU
 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
-# Optional: Model Settings
-LANGVIO_DEFAULT_LLM=gemini
-LANGVIO_DEFAULT_VISION=yoloe
+# Optional: Model Settings (override defaults)
+LANGVIO_DEFAULT_LLM=qwen
+LANGVIO_DEFAULT_VISION=yolo_world_v2_m
 ```
 
 ## Command Line Usage
@@ -184,7 +210,7 @@ langvio --query "Count cars" --media parking.jpg
 langvio --query "Find red objects" --media scene.jpg --config my_config.yaml
 
 # Specify models
-langvio --query "Analyze video" --media traffic.mp4 --llm gpt-4 --vision yoloe_large
+langvio --query "Analyze video" --media traffic.mp4 --llm qwen-7b --vision yolo_world_v2_l
 
 # Set output directory
 langvio --query "Count people" --media crowd.jpg --output ./results
@@ -241,8 +267,11 @@ class MyVisionAnalyzer:
 ## Configuration Tips
 
 1. **Start with defaults** and adjust based on your needs
-2. **Use YOLOe for better accuracy**, YOLO for speed
-3. **Gemini is free** for personal use, GPT-4 for best results
-4. **Lower confidence values** detect more objects but may have false positives
-5. **Increase line thickness** for better visibility in high-resolution images
-6. **Disable attributes** for faster processing if not needed
+2. **Use YOLO-World v2 models** - they offer flexible object detection without predefined classes
+3. **Model selection**: Use `yolo_world_v2_s` for speed, `yolo_world_v2_l` for accuracy
+4. **Qwen runs locally** - use `qwen` (3B) for speed and lower memory, `qwen-7b` for best results
+5. **Lower confidence values** detect more objects but may have false positives
+6. **Increase line thickness** for better visibility in high-resolution images
+7. **Disable attributes** for faster processing if not needed
+8. **Use environment variables** for easy configuration without code changes
+9. **Check logs** - Langvio provides detailed logging for debugging configuration issues
