@@ -27,12 +27,12 @@ class TestEnvironmentVariables(unittest.TestCase):
         # Should use the local VLM (qwen) from environment
         self.assertEqual(config.config["llm"]["default"], "qwen")
 
-    @patch.dict(os.environ, {"LANGVIO_DEFAULT_VISION": "yolo11n"}, clear=False)
+    @patch.dict(os.environ, {"LANGVIO_DEFAULT_VISION": "qwen_vlm_3b"}, clear=False)
     def test_vision_env_override(self):
         """Test vision environment variable override"""
         config = Config()
-        # Should use yolo11n from environment (it's in the config)
-        self.assertEqual(config.config["vision"]["default"], "yolo11n")
+        # Should use qwen_vlm_3b from environment (it's in the config)
+        self.assertEqual(config.config["vision"]["default"], "qwen_vlm_3b")
 
     def test_vlm_processor_needs_no_api_key(self):
         """The local VLM processor does not depend on any API key env var."""

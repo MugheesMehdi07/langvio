@@ -69,30 +69,6 @@ class TestFormatVideoSummary(unittest.TestCase):
         # Check for person in any case (may be uppercase in output)
         self.assertIn("PERSON", result.upper())
 
-    def test_format_video_summary_with_speed(self):
-        """Test format_video_summary with speed analysis"""
-        video_results = {
-            "summary": {
-                "speed_analysis": {
-                    "speed_available": True,
-                    "objects_with_speed": 5,
-                    "average_speed_kmh": 20.5,
-                    "speed_category": "moderate",
-                    "by_object_type": {
-                        "person": {"average_speed": 5.0, "sample_count": 3, "speed_category": "slow"},
-                        "car": {"average_speed": 30.0, "sample_count": 2, "speed_category": "fast"}
-                    },
-                    "fastest_type": "car"
-                }
-            },
-            "frame_detections": {},
-            "processing_info": {}
-        }
-        parsed_query = {}
-        
-        result = format_video_summary(video_results, parsed_query)
-        self.assertIn("speed", result.lower())
-
     def test_format_video_summary_with_spatial(self):
         """Test format_video_summary with spatial relationships"""
         video_results = {

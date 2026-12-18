@@ -92,7 +92,7 @@ Write explanations like you're talking to a friend:
 AVOID these technical terms in explanations:
 - "object_ids", "detection results", "confidence scores"
 - "zones", "boundary crossings", "frame analysis"
-- "YOLO", "processing", "algorithms"
+- "processing", "algorithms", "model"
 - Any reference to technical implementation details
 
 EXAMPLES:

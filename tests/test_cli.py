@@ -66,7 +66,7 @@ class TestCLI(unittest.TestCase):
     def test_list_available_models(self, mock_registry):
         """Test list_available_models function"""
         mock_registry.list_llm_processors.return_value = {"qwen": MagicMock(), "qwen-7b": MagicMock()}
-        mock_registry.list_vision_processors.return_value = {"yolo11n": MagicMock()}
+        mock_registry.list_vision_processors.return_value = {"qwen_vlm_3b": MagicMock()}
         
         # Capture stdout
         import io
@@ -79,7 +79,7 @@ class TestCLI(unittest.TestCase):
         self.assertIn("Available LLM Processors", output)
         self.assertIn("Available Vision Processors", output)
         self.assertIn("qwen", output)
-        self.assertIn("yolo11n", output)
+        self.assertIn("qwen_vlm_3b", output)
 
     @patch('langvio.cli.sys.argv', ['langvio', '--query', 'test', '--media', 'nonexistent.jpg'])
     @patch('langvio.cli.setup_logging')
@@ -211,7 +211,7 @@ class TestCLI(unittest.TestCase):
                 search_path=None
             )
 
-    @patch('langvio.cli.sys.argv', ['langvio', '--query', 'test', '--media', 'test.jpg', '--llm', 'qwen', '--vision', 'yolo11n'])
+    @patch('langvio.cli.sys.argv', ['langvio', '--query', 'test', '--media', 'test.jpg', '--llm', 'qwen', '--vision', 'qwen_vlm_3b'])
     @patch('langvio.cli.setup_logging')
     @patch('langvio.cli.create_pipeline')
     @patch('langvio.cli.is_image_file', return_value=True)
@@ -233,12 +233,12 @@ class TestCLI(unittest.TestCase):
         mock_pipeline.config.config = {"media": {"output_dir": "./output"}}
         mock_create_pipeline.return_value = mock_pipeline
         
-        with patch('langvio.cli.sys.argv', ['langvio', '--query', 'test', '--media', self.test_image, '--llm', 'qwen', '--vision', 'yolo11n']):
+        with patch('langvio.cli.sys.argv', ['langvio', '--query', 'test', '--media', self.test_image, '--llm', 'qwen', '--vision', 'qwen_vlm_3b']):
             result = main()
             mock_create_pipeline.assert_called_once_with(
                 config_path=None,
                 llm_name='qwen',
-                vision_name='yolo11n',
+                vision_name='qwen_vlm_3b',
                 search=False,
                 search_path=None
             )

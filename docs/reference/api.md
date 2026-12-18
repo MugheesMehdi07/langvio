@@ -1,347 +1,110 @@
-# API Reference
+# API reference
 
-## Core Functions
+## Functions
 
-### `create_pipeline(config_path=None, llm_name=None, vision_name=None)`
+### `langvio.create_pipeline(config_path=None, llm_name=None, vision_name=None, search=False, search_path=None)`
 
-Creates and configures a Langvio pipeline.
+Create a configured pipeline.
 
-**Parameters:**
-- `config_path` (str, optional): Path to YAML configuration file
-- `llm_name` (str, optional): LLM processor name ("qwen"/"qwen-3b" (default), "qwen-7b", "qwen2-vl-7b")
-- `vision_name` (str, optional): Vision processor name ("yolo_world_v2_s", "yolo_world_v2_m", "yolo_world_v2_l", "yolo_world_v2x", "yolo11n", "yolo", "yoloe", "yoloe_medium", "yoloe_large")
+| Parameter | Description |
+| --- | --- |
+| `config_path` | YAML configuration file, merged over the defaults |
+| `llm_name` | Language processor: `qwen` (default), `qwen-3b`, `qwen-7b`, `qwen2-vl-7b` |
+| `vision_name` | Vision processor: `qwen_vlm` (default), `qwen_vlm_3b`, `qwen_vlm_7b` |
+| `search` | Index every processed result for vector search (needs `langvio[search]`) |
+| `search_path` | Index folder (default `./.langvio_index`) |
 
-**Returns:**
-- `Pipeline`: Configured pipeline object
+Returns a `Pipeline`. If no Qwen processor can be set up, it prints an error and exits.
 
-**Example:**
-```python
-# Default pipeline
-pipeline = langvio.create_pipeline()
+### `langvio.search_media(text, path=None, **kwargs)`
 
-# With specific models
-pipeline = langvio.create_pipeline(
-    llm_name="qwen-7b",
-    vision_name="yolo_world_v2_l"
-)
+Search everything previously indexed. `kwargs` are `n_results`, `min_score`, `media_type`, `label`, `kind`, `media_path`. Returns a list of `SearchHit`, best first. See [Vector search](../guides/search.md).
 
-# With config file
-pipeline = langvio.create_pipeline(config_path="config.yaml")
-```
+## `Pipeline`
 
-## Pipeline Class
+### `process(query, media_path) -> dict`
 
-### `Pipeline.process(query, media_path)`
+Analyze an image or video. Raises `FileNotFoundError` if the file is missing and `ValueError` if processors are not set. It accepts only these two arguments; change processors with the setters below.
 
-Process a query on an image or video.
+Returns:
 
-**Parameters:**
-- `query` (str): Natural language question about the media
-- `media_path` (str): Path to image or video file
-
-**Returns:**
-- `dict`: Analysis results containing:
-  - `explanation` (str): Natural language answer
-  - `output_path` (str): Path to annotated media file
-  - `detections` (dict): Structured detection data
-  - `query_params` (dict): Parsed query parameters
-  - `highlighted_objects` (list): Objects highlighted in visualization
-
-**Example:**
-```python
-result = pipeline.process(
-    "Count all people wearing red",
-    "crowd_scene.jpg"
-)
-print(result['explanation'])
-print(result['output_path'])
-```
-
-### `Pipeline.set_llm_processor(processor_name)`
-
-Change the language model processor.
-
-**Parameters:**
-- `processor_name` (str): Name of LLM processor
-
-**Example:**
-```python
-pipeline.set_llm_processor("qwen-7b")
-```
-
-### `Pipeline.set_vision_processor(processor_name)`
-
-Change the vision model processor.
-
-**Parameters:**
-- `processor_name` (str): Name of vision processor
-
-**Example:**
-```python
-pipeline.set_vision_processor("yolo_world_v2_l")
-```
-
-## Configuration Class
-
-### `Config(config_path=None)`
-
-Manages configuration settings.
-
-**Parameters:**
-- `config_path` (str, optional): Path to YAML configuration file
-
-**Methods:**
-
-#### `get_llm_config(model_name=None)`
-Get LLM model configuration.
-
-#### `get_vision_config(model_name=None)`
-Get vision model configuration.
-
-#### `get_media_config()`
-Get media processing configuration.
-
-**Example:**
-```python
-from langvio.config import Config
-
-config = Config("my_config.yaml")
-llm_settings = config.get_llm_config("qwen")
-```
-
-## Result Structure
-
-### Image Analysis Result
-```python
-{
-    'explanation': 'I found 3 people in the image...',
-    'output_path': './output/image_processed.jpg',
-    'detections': {
-        'objects': [
-            {
-                'id': 'obj_0',
-                'label': 'person',
-                'confidence': 0.85,
-                'bbox': [100, 150, 200, 400],
-                'size': 'medium',
-                'color': 'red',
-                'position': 'center-left'
-            }
-        ],
-        'summary': {
-            'total_objects': 3,
-            'by_type': {'person': 3}
-        }
-    },
-    'query_params': {
-        'task_type': 'counting',
-        'target_objects': ['person'],
-        'attributes': [{'attribute': 'color', 'value': 'red'}]
-    },
-    'highlighted_objects': [...]
-}
-```
-
-### Video Analysis Result
-```python
-{
-    'explanation': 'Throughout the video, I observed...',
-    'output_path': './output/video_processed.mp4',
-    'detections': {
-        'summary': {
-            'video_info': {
-                'duration_seconds': 30.5,
-                'resolution': '1920x1080',
-                'activity_level': 'high_activity'
-            },
-            'counting_analysis': {
-                'total_crossings': 15,
-                'objects_entered': 8,
-                'objects_exited': 7,
-                'by_object_type': {
-                    'person': {'entered': 5, 'exited': 4},
-                    'car': {'entered': 3, 'exited': 3}
-                }
-            },
-            'speed_analysis': {
-                'average_speed_kmh': 25.3,
-                'by_object_type': {
-                    'car': {'average_speed': 35.2}
-                }
-            }
-        },
-        'frame_detections': {
-            '0': [{'label': 'person', ...}],
-            '5': [{'label': 'car', ...}]
-        }
-    }
-}
-```
-
-## Command Line Interface
-
-### Basic Usage
-```bash
-langvio --query "QUERY" --media "FILE_PATH"
-```
-
-### Options
-- `--query, -q`: Natural language query (required)
-- `--media, -m`: Path to media file (required) 
-- `--config, -c`: Configuration file path
-- `--llm, -l`: LLM processor name
-- `--vision, -v`: Vision processor name
-- `--output, -o`: Output directory
-- `--log-level`: Logging level (DEBUG, INFO, WARNING, ERROR)
-- `--list-models`: List available models
-
-### Examples
-```bash
-# Basic analysis
-langvio -q "Count cars" -m parking.jpg
-
-# With specific models
-langvio -q "Find red objects" -m scene.jpg -l qwen-7b -v yolo_world_v2_l
-
-# With config file
-langvio -q "Analyze traffic" -m traffic.mp4 -c config.yaml
-
-# List available models
-langvio --list-models
-```
-
-## Supported File Formats
-
-### Images
-- JPEG (.jpg, .jpeg)
-- PNG (.png)
-- BMP (.bmp)
-- TIFF (.tiff)
-- WebP (.webp)
-
-### Videos
-- MP4 (.mp4)
-- AVI (.avi)
-- MOV (.mov)
-- MKV (.mkv)
-- WebM (.webm)
-
-## Query Types
-
-### Object Detection
-```python
-"What objects are in this image?"
-"Identify all items in the scene"
-"What can you see in this picture?"
-```
-
-### Counting
-```python
-"How many people are there?"
-"Count all vehicles"
-"How many red objects do you see?"
-```
-
-### Attribute Search
-```python
-"Find all red objects"
-"Show me large items"
-"Identify objects on the left side"
-```
-
-### Spatial Relationships
-```python
-"What is on the table?"
-"What objects are near the car?"
-"Describe object positions"
-```
-
-### Video Analysis
-```python
-"Track movement patterns"
-"How many people crossed the street?"
-"What activities are happening?"
-"Measure vehicle speeds"
-```
-
-### Verification
-```python
-"Is there a dog in this image?"
-"Are people wearing masks?"
-"Is the area crowded?"
-```
-
-## Error Handling
-
-### Common Errors
-
-**VLM initialization failed:**
-```python
-# Error: LLM processor initialization failed
-# Solution: Install the VLM extra (pip install langvio[vlm]) and ensure the
-#           Qwen2.5-VL weights finished downloading. Optionally set HF_HOME /
-#           HF_TOKEN for the HuggingFace cache and gated models.
-```
-
-**File Not Found:**
-```python
-# Error: Media file not found
-# Solution: Check file path and permissions
-```
-
-**Model Download Failed:**
-```python
-# Error: Failed to download YOLO model
-# Solution: Check internet connection, ensure sufficient disk space
-```
-
-**Out of Memory:**
-```python
-# Error: CUDA out of memory
-# Solution: Use smaller model (vision_name="yolo_world_v2_s") or enable CPU mode
-```
-
-### Error Recovery
-```python
-try:
-    result = pipeline.process(query, media_path)
-except Exception as e:
-    print(f"Analysis failed: {e}")
-    # Fallback to basic analysis or retry with different settings
-```
-
-## Performance Guidelines
-
-### For Speed
-- Use `vision_name="yolo11n"` or `vision_name="yolo_world_v2_s"` (fastest)
-- Use `llm_name="qwen"` / `llm_name="qwen-3b"` (smallest, fastest VLM)
-- Run on a GPU when available
-- Lower confidence thresholds
-- Process fewer video frames (higher sample_rate)
-
-### For Accuracy  
-- Use `vision_name="yolo_world_v2_l"` (most accurate)
-- Use `llm_name="qwen-7b"` (best reasoning)
-- Higher confidence thresholds
-- Process more video frames (lower sample_rate)
-
-### For Resource Efficiency
-- Use `llm_name="qwen"` / `llm_name="qwen-3b"` (smaller weights, lower memory)
-- Use batch processing for multiple files
-- Cache results when possible
-
-## Environment Variables
-
-No API keys are required - Qwen2.5-VL runs locally.
-
-```env
-# Optional: HuggingFace cache location and token (for gated models)
-HF_HOME=/path/to/hf/cache
-HF_TOKEN=your_hf_token
-
-# Optional
-CUDA_VISIBLE_DEVICES=0
-PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
-LANGVIO_DEFAULT_LLM=qwen
-LANGVIO_DEFAULT_VISION=yolo11n
-```
+| Key | Contents |
+| --- | --- |
+| `query`, `media_path`, `media_type` | The request; `media_type` is `"image"` or `"video"` |
+| `explanation` | Natural-language answer |
+| `output_path` | Annotated image or video (default folder `./output`) |
+| `detections` | Structured results, see below |
+| `query_params` | Parsed targets, attributes and task |
+| `highlighted_objects` | Objects that matched the query |
+
+Detection logs are also written to `logs/detections_<media>_<timestamp>.json`.
+
+### Other methods
+
+| Method | Purpose |
+| --- | --- |
+| `set_llm_processor(name)` / `set_vision_processor(name)` | Change processors |
+| `load_config(path)` | Load a YAML configuration |
+| `enable_search(path=None, embedding_function=None)` | Start indexing results; returns the `SearchIndex` |
+| `search(text, **kwargs)` | Search the pipeline's index |
+
+## Detection results
+
+**Images**: `detections` has `objects` and `summary`.
+
+Each object has `id`, `label`, `type`, `confidence`, `bbox` (`[x1, y1, x2, y2]`), and when available `color`, `size`, `position`, and `key_relationships`. `summary` has `image_info`, `object_distribution` (by type, position, size, color), `notable_patterns`, `scene_description`, and `query_match` for attribute queries.
+
+**Videos**: `detections` has:
+
+| Key | Contents |
+| --- | --- |
+| `frame_detections` | Detections on analyzed keyframes, keyed by frame number |
+| `render_detections` | Per-frame boxes used for drawing the annotated video |
+| `tracks` | Tracks with `track_id`, `class_name`, `first_seen`, `last_seen`, `total_frames`, `bbox`, `history` |
+| `summary` | `video_info`, `counting_analysis`, `temporal_relationships`, `object_analysis`, `primary_insights`, `scene_description` |
+| `processing_info` | Frames analyzed and failed, model, processing seconds |
+| `metadata` | `width`, `height`, `fps`, `total_frames` |
+
+`summary.counting_analysis` includes `estimated_objects`, `max_simultaneous`, `unique_objects`, `confirmed_objects`, `total_crossings`, `objects_entered`, `objects_exited`, `net_flow`, `flow_direction` and `by_object_type`. See [Advanced features](../advanced/features.md) for how these are computed.
+
+## `langvio.search`
+
+### `SearchIndex(path=None, collection="langvio", embedding_function=None)`
+
+Persistent ChromaDB index. Requires `langvio[search]`.
+
+| Method | Purpose |
+| --- | --- |
+| `add_result(result)` | Index one `process()` result; returns documents written |
+| `search(text, n_results=5, media_type=None, label=None, kind=None, media_path=None, min_score=None)` | Find matches; returns `list[SearchHit]` |
+| `count()` | Documents stored |
+| `delete_media(media_path)` | Remove one file's entries |
+| `clear()` | Remove all entries |
+
+### `SearchHit`
+
+| Field | Meaning |
+| --- | --- |
+| `text` | The matched document text |
+| `score` | Cosine similarity, higher is better |
+| `kind` | `summary`, `object` or `track` |
+| `media_path`, `media_type` | Source file and `image`/`video` |
+| `metadata` | All stored metadata (label, color, track id, ...) |
+| `start_sec`, `end_sec` | Time range for video tracks, otherwise `None` |
+
+### `build_documents(result)`
+
+Convert a `process()` result into `(id, text, metadata)` tuples. Returns an empty list for failed results.
+
+## `langvio.registry`
+
+`ModelRegistry` with `register_llm_processor(name, cls, **kwargs)`, `register_vision_processor(name, cls, **kwargs)`, `get_llm_processor(name)`, `get_vision_processor(name)`, `list_llm_processors()`, `list_vision_processors()` and `register_from_entrypoints()`.
+
+## Base classes
+
+- `langvio.vision.base.BaseVisionProcessor`: implement `process_image(image_path, query_params)` and `process_video(video_path, query_params, sample_rate)`.
+- `langvio.llm.base.BaseLLMProcessor`: language processor with `parse_query(query)`, `generate_explanation(query, detections)` and `get_highlighted_objects()`.
+
+## `Config`
+
+`langvio.config.Config(config_path=None)` loads and merges YAML. Methods: `load_config`, `get_llm_config`, `get_vision_config`, `get_media_config`, `get_logging_config`, `save_config`.

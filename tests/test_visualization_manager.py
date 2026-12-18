@@ -44,7 +44,6 @@ class TestVisualizationManager(unittest.TestCase):
         """Test VisualizationManager initialization"""
         self.assertIsNotNone(self.manager.config)
         self.assertIsNotNone(self.manager.media_processor)
-        self.assertIsNotNone(self.manager.yolo_world_visualizer)
 
     def test_get_visualization_config_default(self):
         """Test getting default visualization config"""
@@ -110,24 +109,6 @@ class TestVisualizationManager(unittest.TestCase):
                 )
                 # Result should be the output path (may have full path)
                 self.assertIsNotNone(result)
-                mock_create.assert_called_once()
-
-    @patch('langvio.core.visualization_manager.is_video_file', return_value=True)
-    def test_create_video_visualization_with_tracker(self, mock_is_video):
-        """Test creating video visualization with tracker data"""
-        detections = {
-            "tracker_file_path": "tracker.json",
-            "frame_detections": {}
-        }
-        highlighted = []
-        query_params = {"task_type": "tracking"}
-        
-        with patch.object(self.manager, '_create_yolo_world_video_visualization') as mock_create:
-            mock_create.return_value = "output.mp4"
-            with patch.object(self.manager.media_processor, 'get_output_path', return_value="output.mp4"):
-                result = self.manager.create_visualization(
-                    "test.mp4", detections, highlighted, query_params
-                )
                 mock_create.assert_called_once()
 
     @patch('langvio.core.visualization_manager.is_video_file', return_value=True)
@@ -211,47 +192,6 @@ class TestVisualizationManager(unittest.TestCase):
         finally:
             if os.path.exists(video_file):
                 os.unlink(video_file)
-
-    @patch('langvio.media.yolo_world_video_visualizer.YOLOWorldVideoVisualizer')
-    @patch('os.path.exists')
-    def test_create_yolo_world_video_visualization(self, mock_exists, mock_visualizer_class):
-        """Test _create_yolo_world_video_visualization"""
-        mock_exists.return_value = True
-        
-        mock_visualizer = MagicMock()
-        mock_visualizer.visualize_from_tracker_file = MagicMock()
-        # Replace the actual visualizer instance
-        self.manager.yolo_world_visualizer = mock_visualizer
-        
-        # Create a dummy tracker file
-        import json
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
-            tracker_file = f.name
-            json.dump({}, f)
-        
-        # Create a dummy video file
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.mp4', delete=False) as f:
-            video_file = f.name
-        
-        try:
-            detections = {
-                "tracker_file_path": tracker_file,
-                "frame_detections": {}
-            }
-            highlighted = []
-            config = {"box_color": [0, 255, 0], "text_color": [255, 255, 255], "line_thickness": 2, "show_attributes": True, "show_confidence": True}
-            
-            self.manager._create_yolo_world_video_visualization(
-                video_file, "output.mp4", detections, highlighted, config
-            )
-            # Should have called visualize_from_tracker_file
-            mock_visualizer.visualize_from_tracker_file.assert_called_once()
-        finally:
-            if os.path.exists(tracker_file):
-                os.unlink(tracker_file)
-            if os.path.exists(video_file):
-                os.unlink(video_file)
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -250,7 +250,7 @@
             </div>
         </div>
 
-        <!-- YOLO11 Counting Results -->
+        <!-- Counting Results -->
         {% if video_stats.counting %}
         <div class="card mb-4 stats-card">
             <div class="card-header">
@@ -314,61 +314,6 @@
                                 <td>{{ counts.entered }}</td>
                                 <td>{{ counts.exited }}</td>
                                 <td>{{ counts.net_flow }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                {% endif %}
-            </div>
-        </div>
-        {% endif %}
-
-        <!-- Speed Analysis -->
-        {% if video_stats.speed %}
-        <div class="card mb-4 stats-card">
-            <div class="card-header">
-                <i class="fas fa-tachometer-alt"></i> Speed Analysis
-            </div>
-            <div class="card-body">
-                <table class="stats-table">
-                    <tbody>
-                        <tr>
-                            <td><strong>Objects with Speed</strong></td>
-                            <td>{{ video_stats.speed.objects_with_speed }}</td>
-                        </tr>
-                        {% if video_stats.speed.average_speed_kmh %}
-                        <tr>
-                            <td><strong>Average Speed</strong></td>
-                            <td>{{ video_stats.speed.average_speed_kmh }} km/h ({{ video_stats.speed.speed_category|replace('_', ' ')|title }})</td>
-                        </tr>
-                        {% endif %}
-                        {% if video_stats.speed.fastest_type %}
-                        <tr>
-                            <td><strong>Fastest Type</strong></td>
-                            <td>{{ video_stats.speed.fastest_type|title }}</td>
-                        </tr>
-                        {% endif %}
-                    </tbody>
-                </table>
-
-                {% if video_stats.speed.by_object_type %}
-                <div class="mt-3">
-                    <h6>Speed by Object Type:</h6>
-                    <table class="stats-table">
-                        <thead>
-                            <tr>
-                                <th>Type</th>
-                                <th>Avg Speed (km/h)</th>
-                                <th>Category</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for obj_type, speed_info in video_stats.speed.by_object_type.items() %}
-                            <tr>
-                                <td>{{ obj_type|title }}</td>
-                                <td>{{ speed_info.average_speed }}</td>
-                                <td>{{ speed_info.speed_category|replace('_', ' ')|title }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>

@@ -52,12 +52,12 @@ def sample_config():
             },
         },
         "vision": {
-            "default": "yolo_world_v2_m",
+            "default": "qwen_vlm",
             "models": {
-                "yolo_world_v2_m": {
-                    "type": "yolo_world",
-                    "model_name": "yolov8m-worldv2",
-                    "confidence": 0.45,
+                "qwen_vlm": {
+                    "type": "vlm",
+                    "model_name": "Qwen/Qwen2.5-VL-3B-Instruct",
+                    "confidence": 0.9,
                 }
             },
         },

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "langvio"
-version = "0.0.16"
+version = "0.0.17"
 description = "Connect language models to vision models for natural language visual analysis"
 readme = "README.md"
 license = { text = "MIT" }
@@ -12,7 +12,7 @@ authors = [
     { name = "Mughees Mehdi", email = "mugheesmehdi@gmail.com" }
 ]
 
-keywords = ["computer-vision", "llm", "ai", "yolo", "langchain", "object-detection"]
+keywords = ["computer-vision", "llm", "ai", "qwen", "vector-search", "video-analysis", "object-detection"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -29,7 +29,6 @@ classifiers = [
 requires-python = ">=3.10,<3.13"
 dependencies = [
     "torch>=2.9.1",
-    "ultralytics>=8.3.240",
     "opencv-python>=4.12.0.88",
     "numpy>=2.2.6",
     "pillow>=12.0.0",

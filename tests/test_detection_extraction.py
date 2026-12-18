@@ -9,11 +9,7 @@ import cv2
 import torch
 
 from langvio.utils.detection.extraction import (
-    optimize_for_memory,
-    force_cpu_mode,
-    extract_detections,
     add_unified_attributes,
-    add_tracking_info,
     add_color_attributes,
     add_size_and_position_attributes,
 )
@@ -21,56 +17,6 @@ from langvio.utils.detection.extraction import (
 
 class TestDetectionExtraction(unittest.TestCase):
     """Test cases for detection extraction utilities"""
-
-    @patch('torch.cuda.is_available', return_value=False)
-    @patch('torch.set_num_threads')
-    @patch('torch.set_grad_enabled')
-    def test_optimize_for_memory_cpu(self, mock_grad, mock_threads, mock_cuda):
-        """Test optimize_for_memory in CPU mode"""
-        optimize_for_memory()
-        mock_threads.assert_called()
-        mock_grad.assert_called()
-
-    @patch('torch.cuda.is_available', return_value=True)
-    @patch('torch.cuda.empty_cache')
-    @patch('torch.cuda.synchronize')
-    @patch('torch.set_grad_enabled')
-    def test_optimize_for_memory_cuda(self, mock_grad, mock_sync, mock_cache, mock_cuda):
-        """Test optimize_for_memory in CUDA mode"""
-        optimize_for_memory()
-        mock_cache.assert_called()
-        mock_sync.assert_called()
-
-    @patch('os.environ')
-    @patch('torch.cuda.is_available', return_value=True)
-    @patch('torch.cuda.empty_cache')
-    def test_force_cpu_mode(self, mock_cache, mock_cuda, mock_env):
-        """Test force_cpu_mode"""
-        force_cpu_mode()
-        mock_env.__setitem__.assert_called()
-
-    def test_extract_detections(self):
-        """Test extract_detections from YOLO results"""
-        # Create mock YOLO result
-        mock_result = MagicMock()
-        mock_box = MagicMock()
-        mock_box.xyxy = MagicMock()
-        mock_box.xyxy.__getitem__.return_value = MagicMock()
-        mock_box.xyxy.__getitem__.return_value.tolist.return_value = [10, 20, 50, 60]
-        mock_box.conf = MagicMock()
-        mock_box.conf.__getitem__.return_value = 0.9
-        mock_box.cls = MagicMock()
-        mock_box.cls.__getitem__.return_value = 0
-        
-        mock_result.boxes = [mock_box]
-        mock_result.names = {0: "person"}
-        
-        results = [mock_result]
-        detections = extract_detections(results)
-        
-        self.assertEqual(len(detections), 1)
-        self.assertEqual(detections[0]["label"], "person")
-        self.assertEqual(detections[0]["confidence"], 0.9)
 
     def test_add_unified_attributes_empty(self):
         """Test add_unified_attributes with empty detections"""
@@ -144,23 +90,6 @@ class TestDetectionExtraction(unittest.TestCase):
         # Color detection may be disabled for video frames
         if "color" in result[0]["attributes"]:
             self.assertEqual(result[0]["attributes"]["color"], "red")
-
-    def test_add_tracking_info(self):
-        """Test add_tracking_info"""
-        detections = [
-            {"label": "person", "confidence": 0.9}
-        ]
-        result = add_tracking_info(detections, 0)
-        self.assertIn("track_id", result[0])
-        self.assertIn("object_id", result[0])
-
-    def test_add_tracking_info_existing(self):
-        """Test add_tracking_info with existing track_id"""
-        detections = [
-            {"label": "person", "track_id": "existing_track"}
-        ]
-        result = add_tracking_info(detections, 0)
-        self.assertEqual(result[0]["track_id"], "existing_track")
 
     def test_add_color_attributes(self):
         """Test add_color_attributes"""

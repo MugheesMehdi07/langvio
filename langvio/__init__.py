@@ -2,7 +2,7 @@
 langvio: Connect language models to vision models for natural language visual analysis
 """
 
-__version__ = "0.0.16"
+__version__ = "0.0.17"
 
 # === Imports ===
 
@@ -23,7 +23,6 @@ from langvio.llm.base import BaseLLMProcessor
 from langvio.llm.factory import register_llm_processors
 from langvio.vision.base import BaseVisionProcessor
 from langvio.vision.qwen_vlm import QwenVisionProcessor
-from langvio.vision.yolo_world.detector import YOLOWorldProcessor
 
 # === Initialization ===
 
@@ -70,40 +69,6 @@ _vlm_vision_mapping = {
 for proc_name, model_name in _vlm_vision_mapping.items():
     registry.register_vision_processor(
         proc_name, QwenVisionProcessor, model_name=model_name
-    )
-
-# Legacy YOLO-World vision processors (require ultralytics)
-registry.register_vision_processor(
-    "yolo_world_v2_s", YOLOWorldProcessor, model_name="yolov8s-worldv2", confidence=0.5
-)
-
-registry.register_vision_processor(
-    "yolo_world_v2_m", YOLOWorldProcessor, model_name="yolov8m-worldv2", confidence=0.45
-)
-
-registry.register_vision_processor(
-    "yolo_world_v2_l", YOLOWorldProcessor, model_name="yolov8l-worldv2", confidence=0.5
-)
-
-registry.register_vision_processor(
-    "yolo_world_v2x", YOLOWorldProcessor, model_name="yolov8x-worldv2", confidence=0.5
-)
-
-# Register config-based processors as aliases
-# Map config processor names to YOLO-World model names
-_config_processor_mapping = {
-    "yolo11n": ("yolov8s-worldv2", 0.8),
-    "yolo": ("yolov8s-worldv2", 0.7),
-    "yolo_medium": ("yolov8m-worldv2", 0.5),
-    "yolo_large": ("yolov8x-worldv2", 0.5),
-    "yoloe": ("yolov8s-worldv2", 0.8),
-    "yoloe_medium": ("yolov8m-worldv2", 0.5),
-    "yoloe_large": ("yolov8l-worldv2", 0.5),
-}
-
-for proc_name, (model_name, confidence) in _config_processor_mapping.items():
-    registry.register_vision_processor(
-        proc_name, YOLOWorldProcessor, model_name=model_name, confidence=confidence
     )
 
 # Register LLM processors
@@ -164,8 +129,7 @@ def create_pipeline(  # noqa: C901
             ]
 
             if valid_processors:
-                # Only fall back to Qwen-VL processors; other detectors (YOLO)
-                # are used solely when requested by name.
+                # Fall back to the Qwen-VL processors, in order of preference.
                 preferred = ["qwen_vlm", "qwen_vlm_3b", "qwen_vlm_7b"]
                 for proc_name in [p for p in preferred if p in valid_processors]:
                     try:

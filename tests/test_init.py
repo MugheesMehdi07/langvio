@@ -22,8 +22,8 @@ class TestInit(unittest.TestCase):
             mock_pipeline = MagicMock()
             mock_pipeline.config.config = {
                 "vision": {
-                    "default": "yolo11n",
-                    "models": {"yolo11n": {}, "yolo_world_v2_m": {}}
+                    "default": "qwen_vlm_3b",
+                    "models": {"qwen_vlm_3b": {}, "qwen_vlm_7b": {}}
                 },
                 "llm": {
                     "default": "qwen",
@@ -33,7 +33,7 @@ class TestInit(unittest.TestCase):
             mock_pipeline_class.return_value = mock_pipeline
             
             with patch('langvio.registry') as mock_registry:
-                mock_registry.list_vision_processors.return_value = {"yolo11n": MagicMock()}
+                mock_registry.list_vision_processors.return_value = {"qwen_vlm_3b": MagicMock()}
                 mock_registry.list_llm_processors.return_value = {"qwen": MagicMock()}
                 
                 result = langvio.create_pipeline()
@@ -45,8 +45,8 @@ class TestInit(unittest.TestCase):
             mock_pipeline = MagicMock()
             mock_pipeline_class.return_value = mock_pipeline
             
-            result = langvio.create_pipeline(vision_name="yolo11n")
-            mock_pipeline.set_vision_processor.assert_called_once_with("yolo11n")
+            result = langvio.create_pipeline(vision_name="qwen_vlm_3b")
+            mock_pipeline.set_vision_processor.assert_called_once_with("qwen_vlm_3b")
 
     def test_create_pipeline_with_llm_name(self):
         """Test create_pipeline with LLM name"""
@@ -54,15 +54,15 @@ class TestInit(unittest.TestCase):
             mock_pipeline = MagicMock()
             mock_pipeline.config.config = {
                 "vision": {
-                    "default": "yolo11n",
-                    "models": {"yolo11n": {}}
+                    "default": "qwen_vlm_3b",
+                    "models": {"qwen_vlm_3b": {}}
                 },
                 "llm": {"default": "qwen", "models": {"qwen": {}}}
             }
             mock_pipeline_class.return_value = mock_pipeline
             
             with patch('langvio.registry') as mock_registry:
-                mock_registry.list_vision_processors.return_value = {"yolo11n": MagicMock()}
+                mock_registry.list_vision_processors.return_value = {"qwen_vlm_3b": MagicMock()}
                 mock_registry.list_llm_processors.return_value = {"qwen": MagicMock()}
                 
                 # Mock set_vision_processor and set_llm_processor to not raise
@@ -84,8 +84,8 @@ class TestInit(unittest.TestCase):
         return mock_pipeline
 
     def test_create_pipeline_fallback_vision(self):
-        """Fallback picks a Qwen-VL processor, not a YOLO detector"""
-        vision_models = ["yolo11n", "qwen_vlm", "yolo_world_v2_m"]
+        """Fallback picks a Qwen-VL processor, not another registered detector"""
+        vision_models = ["custom_detector", "qwen_vlm", "other_detector"]
         mock_pipeline = self._fallback_mock_pipeline(vision_models)
         with patch('langvio.Pipeline', return_value=mock_pipeline):
             with patch('langvio.registry') as mock_registry:
@@ -98,9 +98,9 @@ class TestInit(unittest.TestCase):
 
         mock_pipeline.set_vision_processor.assert_called_once_with("qwen_vlm")
 
-    def test_create_pipeline_fallback_vision_skips_yolo(self):
-        """Without a Qwen-VL processor, the fallback exits rather than using YOLO"""
-        vision_models = ["yolo11n", "yolo_world_v2_m"]
+    def test_create_pipeline_fallback_vision_requires_qwen(self):
+        """Without a Qwen-VL processor, the fallback exits"""
+        vision_models = ["custom_detector", "other_detector"]
         mock_pipeline = self._fallback_mock_pipeline(vision_models)
         with patch('langvio.Pipeline', return_value=mock_pipeline):
             with patch('langvio.registry') as mock_registry:

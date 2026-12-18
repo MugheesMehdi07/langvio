@@ -2,7 +2,7 @@
 Tracking and box interpolation for sparsely sampled VLM keyframes.
 
 VLM grounding costs seconds per frame, so videos are analysed at roughly one
-keyframe per second. ByteTrack-style IoU matching breaks down at that spacing
+keyframe per second. Plain frame-to-frame IoU matching breaks down at that spacing
 (people move more than their own width between samples), so this tracker
 matches on a constant-velocity prediction with a size-normalised distance gate,
 then linearly interpolates boxes between keyframes for smooth rendering.

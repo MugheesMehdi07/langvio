@@ -76,12 +76,12 @@ llm:
         config = Config()
         self.assertEqual(config.config["llm"]["default"], "qwen")
 
-    @patch.dict(os.environ, {"LANGVIO_DEFAULT_VISION": "yolo11n"})
+    @patch.dict(os.environ, {"LANGVIO_DEFAULT_VISION": "qwen_vlm_3b"})
     def test_environment_override_vision(self):
         """Test that environment variable overrides default vision model"""
         config = Config()
-        # yolo11n is in the config, so it should work
-        self.assertEqual(config.config["vision"]["default"], "yolo11n")
+        # qwen_vlm_3b is in the config, so it should work
+        self.assertEqual(config.config["vision"]["default"], "qwen_vlm_3b")
 
     def test_invalid_llm_model(self):
         """Test that invalid LLM model raises ValueError"""

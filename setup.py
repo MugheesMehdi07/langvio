@@ -2,14 +2,13 @@ from setuptools import find_packages, setup
 
 setup(
     name="langvio",
-    version="0.0.16",
+    version="0.0.17",
     description="Connect language models to vision models for natural language visual analysis",
     author="Mughees Mehdi",
     author_email="mugheesmehdi@gmail.com",
     packages=find_packages(exclude=["tests*", "examples*", "webapp*", "docs*"]),
     install_requires=[
         "torch>=2.9.1",
-        "ultralytics>=8.3.240",
         "opencv-python>=4.12.0.88",
         "numpy>=2.2.6",
         "pillow>=12.0.0",
