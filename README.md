@@ -19,7 +19,7 @@
 
 ## ✨ What is Langvio?
 
-Langvio bridges the gap between **human language** and **computer vision**. Ask questions about images and videos in plain English, and get intelligent analysis powered by Qwen-VL — a vision-language model that parses queries, grounds objects, describes scenes, and generates explanations through separate model calls. The current source version is **0.0.11** (Python **3.10–3.12**).
+Langvio bridges the gap between **human language** and **computer vision**. Ask questions about images and videos in plain English, and get intelligent analysis powered by Qwen-VL — a vision-language model that parses queries, grounds objects, describes scenes, and generates explanations through separate model calls. The current source version is **0.0.12** (Python **3.10–3.12**).
 
 ### 🎯 Key Features
 
@@ -32,6 +32,7 @@ Langvio bridges the gap between **human language** and **computer vision**. Ask 
 - **🎯 Attribute Matching**: Descriptive queries such as "the person wearing glasses" select matching objects using detailed crops, including multiple views of video tracks
 - **📈 Video Summaries**: Estimated distinct objects, peak simultaneous counts, movement patterns, and centerline crossings
 - **📹 Legacy Tracking**: ByteTracker remains available with the YOLO-World path
+- **🔎 Vector Search**: Index everything you analyze into a local [ChromaDB](https://www.trychroma.com/) store, then find it later in plain English — "person in a yellow jacket" returns the matching videos and the seconds they appear
 - **📊 Advanced Analytics**: Object counting, spatial relationships, temporal tracking
 - **🎨 Visual Output**: Generates annotated images/videos with detection highlights and tracking trails
 - **🌐 Web Interface**: Flask web app included for easy interaction
@@ -73,6 +74,9 @@ pip install "langvio[vlm]"
 
 # Equivalent grouped extra
 pip install "langvio[all-llm]"
+
+# Vector search over your analyzed media (ChromaDB)
+pip install "langvio[search]"
 
 # For development
 pip install "langvio[dev]"
@@ -159,6 +163,47 @@ python run_server.py
 
 Open [http://localhost:5001](http://localhost:5001). The launcher disables debug mode and the reloader. The UI accepts PNG/JPG/JPEG images and MP4/MOV/AVI/WebM videos up to 100 MB, displays explanations and summary statistics, and provides annotated results. Video playback uses the FFmpeg binary bundled with `imageio-ffmpeg` for browser-compatible encoding. For local inference, install `".[webapp,vlm]"` instead.
 
+### Vector Search
+
+Turn every analysis into a searchable library. Search needs `pip install "langvio[search]"`; it runs locally, with no extra API key.
+
+```python
+import langvio
+
+# Index every result as it is processed
+pipeline = langvio.create_pipeline(search=True)
+pipeline.process("Find people and cars", "street.mp4")
+pipeline.process("Count the chairs", "classroom.jpg")
+
+# Later (also in a new session): search across everything indexed
+for hit in langvio.search("person in a yellow jacket", n_results=3):
+    print(hit.score, hit.media_path, hit.kind, hit.start_sec, hit.end_sec)
+    print(hit.text)
+```
+
+What gets indexed per `process()` call:
+
+| Kind | One per | Text contains | Extra metadata |
+| --- | --- | --- | --- |
+| `summary` | analysis | query, explanation, scene description, counts | labels, object count |
+| `object` | detected object in an image | size, color, label, position, relationships | `label`, `color` |
+| `track` | tracked object in a video | size, color, label, position, movement | `label`, `start_sec`, `end_sec` |
+
+Narrow a search with `media_type="video"`, `label="person"`, `kind="track"` or `media_path=...`. Results are ranked by cosine similarity (`hit.score`, higher is better). Re-processing the same file updates its entries instead of duplicating them, and failed runs are never indexed.
+
+The index lives in `./.langvio_index` by default; change it with `search_path=` / `path=` or the `LANGVIO_SEARCH_DIR` environment variable. Chroma's built-in local embedding model (all-MiniLM-L6-v2) downloads once on first use (about 80 MB). To use another embedder, pass `embedding_function=` to `pipeline.enable_search()` or `langvio.search.SearchIndex`; an existing index keeps the embedder it was created with.
+
+Searching is semantic over Qwen's text output: it finds what Qwen reported and described, so queries about things the model never mentioned will not match. Indexing is not retroactive — only runs made with search enabled are searchable.
+
+From the command line:
+
+```bash
+langvio -q "Find people and cars" -m street.mp4 --index
+langvio --search "person in a yellow jacket" --top-k 5
+```
+
+The web app indexes automatically when `langvio[search]` is installed and adds a **Search** page.
+
 ## 🎯 Examples
 
 ### Object Detection & Counting
@@ -240,6 +285,7 @@ Language and vision processors resolve their backend independently. Hosted mode 
 - **Qwen attribute matching** (`matching.py`): Checks detailed object crops against descriptive queries; video matching uses selected views from each candidate track.
 - **Qwen summaries** (`summary.py`): Builds image distributions and video counting/movement statistics for explanations, overlays, and the web UI.
 - **Hosted/local backend** (`qwen_api.py`, `qwen_loader.py`): Uses an OpenAI-compatible API for hosted Qwen models or loads Qwen2.5-VL / Qwen2-VL locally. Matching local model IDs share cached weights.
+- **Vector search** (`langvio/search/`): Converts each result into summary, object and track documents and stores them in a persistent ChromaDB collection (cosine similarity) for natural-language retrieval.
 - **Pipeline and media visualization**: Coordinate parsing, detection, explanation, and annotated output. YOLO-World + ByteTracker remains a legacy vision option.
 
 ## 📊 Supported Models
@@ -356,6 +402,10 @@ langvio \
   --vision qwen_vlm                         \
   --llm qwen                                \
   --output ./results
+
+# Add the run to the vector search index / search it later
+langvio -q "Find people" -m street.mp4 --index --index-dir ./my_index
+langvio --search "person in a yellow jacket" --index-dir ./my_index --top-k 5
 
 # List available models
 langvio --list-models
@@ -520,6 +570,7 @@ For the full project license text, see [LICENSE](LICENSE).
 - **HuggingFace** for `transformers` and model hosting
 - **Ultralytics** for YOLO-World v2 (optional legacy path)
 - **ByteTracker** for robust multi-object tracking
+- **Chroma** for the embedded vector database behind search
 - **LangChain** for the LLM integration framework
 - **OpenCV** for computer vision utilities
 

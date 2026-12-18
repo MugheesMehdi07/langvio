@@ -29,7 +29,40 @@ class Pipeline:
         self.processor_manager = ProcessorManager(self.config)
         self.visualization_manager = VisualizationManager(self.config)
 
+        # Optional vector search index (see enable_search)
+        self.search_index = None
+
         self.logger.info("Enhanced Pipeline initialized")
+
+    def enable_search(
+        self, path: Optional[str] = None, embedding_function: Any = None
+    ) -> Any:
+        """
+        Index every processed result into a persistent Chroma vector index.
+
+        Requires ``pip install "langvio[search]"``. After this, each call to
+        ``process()`` adds its results to the index and ``search()`` can query
+        everything processed so far (including earlier sessions that used the
+        same ``path``).
+
+        Args:
+            path: Index directory (default: ``LANGVIO_SEARCH_DIR`` or
+                ``./.langvio_index``)
+            embedding_function: Optional custom Chroma embedding function
+
+        Returns:
+            The underlying ``SearchIndex``
+        """
+        from langvio.search import SearchIndex
+
+        self.search_index = SearchIndex(path, embedding_function=embedding_function)
+        return self.search_index
+
+    def search(self, text: str, **kwargs: Any) -> list:
+        """Search previously indexed results; see ``SearchIndex.search``."""
+        if self.search_index is None:
+            self.enable_search()
+        return self.search_index.search(text, **kwargs)
 
     def load_config(self, config_path: str) -> None:
         """Load configuration from file"""
@@ -153,6 +186,12 @@ class Pipeline:
                 "query_params": query_params,
                 "highlighted_objects": highlighted_objects,
             }
+
+            if self.search_index is not None:
+                try:
+                    self.search_index.add_result(result)
+                except Exception as e:  # indexing must never lose a result
+                    self.logger.error(f"Failed to index result for search: {e}")
 
             self.logger.info(f"Processing complete. Output saved to: {output_path}")
             return result

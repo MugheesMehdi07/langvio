@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "langvio"
-version = "0.0.11"
+version = "0.0.12"
 description = "Connect language models to vision models for natural language visual analysis"
 readme = "README.md"
 license = { text = "MIT" }
@@ -48,6 +48,10 @@ vlm = [
     "transformers>=4.49.0",
     "accelerate>=0.26.0",
     "qwen-vl-utils>=0.0.8",
+]
+
+search = [
+    "chromadb>=1.0.0",
 ]
 
 all-llm = [

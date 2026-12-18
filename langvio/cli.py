@@ -114,6 +114,23 @@ def main():
         "(default: auto - API if a key is set, else local)",
     )
     parser.add_argument(
+        "--search",
+        metavar="TEXT",
+        help="Search previously indexed results instead of processing media "
+        '(needs pip install "langvio[search]")',
+    )
+    parser.add_argument(
+        "--index",
+        action="store_true",
+        help="Add this run's results to the vector search index",
+    )
+    parser.add_argument(
+        "--index-dir", help="Search index directory (default: ./.langvio_index)"
+    )
+    parser.add_argument(
+        "--top-k", type=int, default=5, help="Number of search results (default: 5)"
+    )
+    parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
         default="INFO",
@@ -125,6 +142,8 @@ def main():
     )
 
     args = parser.parse_args()
+    if args.search:
+        return run_search(args)
     if not args.list_models and not (args.query and args.media):
         parser.error("the following arguments are required: --query/-q, --media/-m")
 
@@ -165,7 +184,11 @@ def main():
     try:
         # Create pipeline
         pipeline = create_pipeline(
-            config_path=args.config, llm_name=args.llm, vision_name=args.vision
+            config_path=args.config,
+            llm_name=args.llm,
+            vision_name=args.vision,
+            search=args.index,
+            search_path=args.index_dir,
         )
 
         # Update output directory if specified
@@ -217,6 +240,35 @@ def main():
     except Exception as e:
         logger.error("Error processing query: %s", e, exc_info=True)
         return 1
+
+
+def run_search(args) -> int:
+    """Handle ``langvio --search TEXT``."""
+    from langvio.search import SearchIndex
+
+    try:
+        hits = SearchIndex(args.index_dir).search(args.search, n_results=args.top_k)
+    except ImportError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    if not hits:
+        print("No results. Index media first with: langvio -q ... -m ... --index")
+        return 0
+    for i, hit in enumerate(hits, 1):
+        when = ""
+        if hit.start_sec is not None:
+            when = " [{}s-{}s]".format(hit.start_sec, hit.end_sec)
+        print(
+            "{}. ({:.2f}) {} - {}{}".format(
+                i,
+                hit.score,
+                hit.metadata.get("media_name", hit.media_path),
+                hit.kind,
+                when,
+            )
+        )
+        print("   " + hit.text.replace("\n", "\n   "))
+    return 0
 
 
 def list_available_models():

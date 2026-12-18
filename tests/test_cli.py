@@ -206,7 +206,9 @@ class TestCLI(unittest.TestCase):
             mock_create_pipeline.assert_called_once_with(
                 config_path='config.yaml',
                 llm_name=None,
-                vision_name=None
+                vision_name=None,
+                search=False,
+                search_path=None
             )
 
     @patch('langvio.cli.sys.argv', ['langvio', '--query', 'test', '--media', 'test.jpg', '--llm', 'qwen', '--vision', 'yolo11n'])
@@ -236,10 +238,36 @@ class TestCLI(unittest.TestCase):
             mock_create_pipeline.assert_called_once_with(
                 config_path=None,
                 llm_name='qwen',
-                vision_name='yolo11n'
+                vision_name='yolo11n',
+                search=False,
+                search_path=None
             )
 
 
 if __name__ == "__main__":
     unittest.main()
 
+
+
+class TestCLISearch:
+    """The --search flag runs a search instead of processing media."""
+
+    @patch('langvio.search.SearchIndex')
+    def test_search_prints_hits(self, mock_index, capsys):
+        from langvio.search import SearchHit
+        hit = SearchHit(text="red car in an image", score=0.8, kind="object",
+                        media_path="a.jpg", media_type="image",
+                        metadata={"media_name": "a.jpg"})
+        mock_index.return_value.search.return_value = [hit]
+        with patch('langvio.cli.sys.argv', ['langvio', '--search', 'red car']):
+            assert main() == 0
+        out = capsys.readouterr().out
+        assert "a.jpg" in out and "red car in an image" in out
+        mock_index.return_value.search.assert_called_once_with("red car", n_results=5)
+
+    @patch('langvio.search.SearchIndex')
+    def test_search_no_results(self, mock_index, capsys):
+        mock_index.return_value.search.return_value = []
+        with patch('langvio.cli.sys.argv', ['langvio', '--search', 'x']):
+            assert main() == 0
+        assert "No results" in capsys.readouterr().out

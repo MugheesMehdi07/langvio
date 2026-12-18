@@ -65,6 +65,12 @@ LLM_NAME = os.environ.get("LANGVIO_DEFAULT_LLM", "qwen")
 VISION_NAME = os.environ.get("LANGVIO_DEFAULT_VISION", "qwen_vlm")
 
 
+SEARCH_INDEX_DIR = os.environ.get(
+    "LANGVIO_SEARCH_DIR",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "search_index"),
+)
+
+
 # Initialize Langvio pipeline once
 def create_langvio_pipeline():
     try:
@@ -79,6 +85,13 @@ def create_langvio_pipeline():
             "show_attributes": True,  # Show attributes
             "show_confidence": False,  # Hide confidence to reduce clutter
         }
+
+        # Vector search is optional: enabled when langvio[search] is installed.
+        try:
+            pipeline.enable_search(SEARCH_INDEX_DIR)
+            logger.info(f"Vector search enabled (index: {SEARCH_INDEX_DIR})")
+        except ImportError:
+            logger.info('Vector search disabled (pip install "langvio[search]")')
 
         logger.info(
             f"Created langvio {langvio.__version__} pipeline "
@@ -499,6 +512,29 @@ def process_media():
             "File type not allowed. Please upload an image (png, jpg, jpeg) or video (mp4, mov, avi, webm)."
         )
         return redirect(url_for("index"))
+
+
+@app.route("/search")
+def search_media():
+    query = request.args.get("q", "").strip()
+    media_type = request.args.get("type") or None
+    enabled = pipeline is not None and pipeline.search_index is not None
+    hits, error = [], None
+    if query and enabled:
+        try:
+            hits = pipeline.search(query, n_results=10, media_type=media_type)
+        except Exception as e:
+            logger.error(f"Search failed: {e}")
+            error = str(e)
+    return render_template(
+        "search.html",
+        query=query,
+        media_type=media_type or "",
+        hits=hits,
+        enabled=enabled,
+        error=error,
+        indexed=pipeline.search_index.count() if enabled else 0,
+    )
 
 
 @app.route("/uploads/<filename>")

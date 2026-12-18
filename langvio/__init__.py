@@ -2,7 +2,7 @@
 langvio: Connect language models to vision models for natural language visual analysis
 """
 
-__version__ = "0.0.11"
+__version__ = "0.0.12"
 
 # === Imports ===
 
@@ -116,7 +116,9 @@ register_llm_processors(registry)
 # === Pipeline Creator ===
 
 
-def create_pipeline(config_path=None, llm_name=None, vision_name=None):  # noqa: C901
+def create_pipeline(  # noqa: C901
+    config_path=None, llm_name=None, vision_name=None, search=False, search_path=None
+):
     """
     Create a pipeline with optional configuration.
 
@@ -125,6 +127,9 @@ def create_pipeline(config_path=None, llm_name=None, vision_name=None):  # noqa:
         llm_name: Name of LLM processor to use
         vision_name: Name of vision processor to use (default: config's
             vision.default, "qwen_vlm")
+        search: Index every processed result for vector search (needs
+            ``pip install "langvio[search]"``)
+        search_path: Directory of the search index (default: ./.langvio_index)
 
     Returns:
         A configured Pipeline instance
@@ -199,7 +204,27 @@ def create_pipeline(config_path=None, llm_name=None, vision_name=None):  # noqa:
                 available_llm = next(iter(registry.list_llm_processors()))
                 pipeline.set_llm_processor(available_llm)
 
+    if search:
+        pipeline.enable_search(search_path)
+
     return pipeline
+
+
+def search(text, path=None, **kwargs):
+    """
+    Search everything previously indexed (see ``create_pipeline(search=True)``).
+
+    Args:
+        text: Natural-language search text, e.g. "person in a red jacket"
+        path: Index directory (default: ./.langvio_index)
+        **kwargs: ``n_results``, ``media_type``, ``label``, ``kind``, ``media_path``
+
+    Returns:
+        List of ``SearchHit``, best match first
+    """
+    from langvio.search import SearchIndex
+
+    return SearchIndex(path).search(text, **kwargs)
 
 
 # === Public Exports ===
@@ -207,6 +232,7 @@ def create_pipeline(config_path=None, llm_name=None, vision_name=None):  # noqa:
 __all__ = [
     "Pipeline",
     "create_pipeline",
+    "search",
     "registry",
     "BaseLLMProcessor",
     "BaseVisionProcessor",

@@ -2,7 +2,7 @@ from setuptools import find_packages, setup
 
 setup(
     name="langvio",
-    version="0.0.11",
+    version="0.0.12",
     description="Connect language models to vision models for natural language visual analysis",
     author="Mughees Mehdi",
     author_email="mugheesmehdi@gmail.com",
@@ -29,6 +29,10 @@ setup(
             "qwen-vl-utils>=0.0.8",
         ],
         # Grouped providers
+        # Vector search over results (ChromaDB)
+        "search": [
+            "chromadb>=1.0.0",
+        ],
         "all-llm": [
             "langvio[vlm]",
         ],
