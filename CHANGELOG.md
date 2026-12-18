@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.14 - 2026-12-18
+
+### Fixed
+- `langvio.search(...)` could only be called once: importing the `langvio.search` subpackage replaced the function with the module. The function is now `langvio.search_media(...)`.
+- Search text no longer contains underscores from attribute names (`dark_gray` -> `dark gray`).
+
+### Added
+- `min_score` option on searches to drop weak matches.
+
 ## 0.0.13 - 2026-12-18
 
 ### Fixed
@@ -10,7 +19,7 @@
 ### Added
 - **Vector search** powered by ChromaDB (`pip install "langvio[search]"`).
   - `langvio.create_pipeline(search=True)` / `Pipeline.enable_search()` index every result.
-  - `langvio.search(text, ...)` / `Pipeline.search(text, ...)` / `SearchIndex` query the index, with `media_type`, `label`, `kind` and `media_path` filters.
+  - `langvio.search_media(text, ...)` / `Pipeline.search(text, ...)` / `SearchIndex` query the index, with `media_type`, `label`, `kind` and `media_path` filters.
   - CLI: `--index`, `--index-dir`, `--search TEXT`, `--top-k`.
   - Web app: automatic indexing and a `/search` page.
 - `LANGVIO_SEARCH_DIR` environment variable for the index location.

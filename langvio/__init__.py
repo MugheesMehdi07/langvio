@@ -2,7 +2,7 @@
 langvio: Connect language models to vision models for natural language visual analysis
 """
 
-__version__ = "0.0.13"
+__version__ = "0.0.14"
 
 # === Imports ===
 
@@ -210,14 +210,18 @@ def create_pipeline(  # noqa: C901
     return pipeline
 
 
-def search(text, path=None, **kwargs):
+def search_media(text, path=None, **kwargs):
     """
     Search everything previously indexed (see ``create_pipeline(search=True)``).
+
+    Named ``search_media`` because ``langvio.search`` is the subpackage that holds
+    ``SearchIndex``; a function of that name would be shadowed by it.
 
     Args:
         text: Natural-language search text, e.g. "person in a red jacket"
         path: Index directory (default: ./.langvio_index)
-        **kwargs: ``n_results``, ``media_type``, ``label``, ``kind``, ``media_path``
+        **kwargs: ``n_results``, ``min_score``, ``media_type``, ``label``, ``kind``,
+            ``media_path``
 
     Returns:
         List of ``SearchHit``, best match first
@@ -232,7 +236,7 @@ def search(text, path=None, **kwargs):
 __all__ = [
     "Pipeline",
     "create_pipeline",
-    "search",
+    "search_media",
     "registry",
     "BaseLLMProcessor",
     "BaseVisionProcessor",

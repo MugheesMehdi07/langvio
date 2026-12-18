@@ -19,7 +19,7 @@
 
 ## ✨ What is Langvio?
 
-Langvio bridges the gap between **human language** and **computer vision**. Ask questions about images and videos in plain English, and get intelligent analysis powered by Qwen-VL — a vision-language model that parses queries, grounds objects, describes scenes, and generates explanations through separate model calls. The current source version is **0.0.13** (Python **3.10–3.12**).
+Langvio bridges the gap between **human language** and **computer vision**. Ask questions about images and videos in plain English, and get intelligent analysis powered by Qwen-VL — a vision-language model that parses queries, grounds objects, describes scenes, and generates explanations through separate model calls. The current source version is **0.0.14** (Python **3.10–3.12**).
 
 ### 🎯 Key Features
 
@@ -176,7 +176,7 @@ pipeline.process("Find people and cars", "street.mp4")
 pipeline.process("Count the chairs", "classroom.jpg")
 
 # Later (also in a new session): search across everything indexed
-for hit in langvio.search("person in a yellow jacket", n_results=3):
+for hit in langvio.search_media("person in a yellow jacket", n_results=3):
     print(hit.score, hit.media_path, hit.kind, hit.start_sec, hit.end_sec)
     print(hit.text)
 ```
@@ -189,7 +189,7 @@ What gets indexed per `process()` call:
 | `object` | detected object in an image | size, color, label, position, relationships | `label`, `color` |
 | `track` | tracked object in a video | size, color, label, position, movement | `label`, `start_sec`, `end_sec` |
 
-Narrow a search with `media_type="video"`, `label="person"`, `kind="track"` or `media_path=...`. Results are ranked by cosine similarity (`hit.score`, higher is better). Re-processing the same file updates its entries instead of duplicating them, and failed runs are never indexed.
+Narrow a search with `media_type="video"`, `label="person"`, `kind="track"` or `media_path=...`. Search always returns the closest matches, even when nothing is relevant; pass `min_score=0.3` to drop weak ones (scores around 0.5+ are strong matches with the default embedder). Results are ranked by cosine similarity (`hit.score`, higher is better). Re-processing the same file updates its entries instead of duplicating them, and failed runs are never indexed.
 
 The index lives in `./.langvio_index` by default; change it with `search_path=` / `path=` or the `LANGVIO_SEARCH_DIR` environment variable. Chroma's built-in local embedding model (all-MiniLM-L6-v2) downloads once on first use (about 80 MB). To use another embedder, pass `embedding_function=` to `pipeline.enable_search()` or `langvio.search.SearchIndex`; an existing index keeps the embedder it was created with.
 

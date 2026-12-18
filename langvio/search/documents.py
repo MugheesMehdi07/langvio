@@ -45,7 +45,7 @@ def _describe(label: str, attrs: Dict[str, Any]) -> str:
     size = attrs.get("size")
     position = attrs.get("position")
     parts = [p for p in (size, color if color != "unknown" else None) if p]
-    text = " ".join(parts + [label])
+    text = " ".join(parts + [label]).replace("_", " ")
     if position:
         text += f" at the {str(position).replace('_', ' ')}"
     return text

@@ -95,12 +95,15 @@ class SearchIndex:
         label: Optional[str] = None,
         kind: Optional[str] = None,
         media_path: Optional[str] = None,
+        min_score: Optional[float] = None,
     ) -> List[SearchHit]:
         """
         Find indexed content matching a natural-language ``text``.
 
         Filters narrow the search: ``media_type`` ("image"/"video"), ``label``
         (e.g. "person"), ``kind`` ("summary"/"object"/"track") or ``media_path``.
+        ``min_score`` drops weak matches (cosine similarity; about 0.3 is a
+        reasonable cut-off with the default embedder).
         """
         if not text or not text.strip():
             raise ValueError("Search text must not be empty")
@@ -133,6 +136,8 @@ class SearchIndex:
             res["documents"][0], res["metadatas"][0], res["distances"][0]
         ):
             meta = meta or {}
+            if min_score is not None and 1.0 - float(dist) < min_score:
+                continue
             hits.append(
                 SearchHit(
                     text=doc,

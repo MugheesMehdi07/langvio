@@ -189,3 +189,32 @@ def test_clear(index):
     index.add_result(IMAGE_RESULT)
     index.clear()
     assert index.count() == 0
+
+
+def test_min_score_filters_weak_hits(index):
+    index.add_result(IMAGE_RESULT)
+    everything = index.search("spaceship galaxy")
+    assert everything  # nearest neighbours are always returned
+    assert index.search("spaceship galaxy", min_score=0.5) == []
+    assert index.search("red car", min_score=0.3)
+
+
+def test_attribute_underscores_removed():
+    docs = build_documents(
+        dict(
+            IMAGE_RESULT,
+            detections={"objects": [{"label": "person", "color": "dark_gray"}]},
+        )
+    )
+    assert "dark gray" in docs[1][1] and "_" not in docs[1][1]
+
+
+def test_search_media_survives_subpackage_import(tmp_path, monkeypatch):
+    import langvio
+
+    monkeypatch.setenv("LANGVIO_SEARCH_DIR", str(tmp_path / "idx"))
+    for _ in range(2):  # used to break on the second call
+        assert langvio.search_media("anything") == []
+    import langvio.search  # noqa: F401
+
+    assert callable(langvio.search_media)
