@@ -1,32 +1,26 @@
 # Custom langvio configuration
+# Use with: langvio --config custom_model_config.yaml ...
+# or:       langvio.create_pipeline(config_path="custom_model_config.yaml")
+# Values merge over langvio/default_config.yaml, so only list what you change.
 
 llm:
   default: "qwen"
   models:
     qwen:
-      model_name: "Qwen/Qwen2.5-VL-3B-Instruct"
-      model_kwargs:
-        temperature: 0.2
-        max_new_tokens: 1024
-
-    qwen-7b:
-      model_name: "Qwen/Qwen2.5-VL-7B-Instruct"
+      model_name: "Qwen/Qwen2.5-VL-3B-Instruct"           # local backend
+      api_model: "qwen/qwen3-vl-30b-a3b-instruct"         # hosted API backend
       model_kwargs:
         temperature: 0.2
         max_new_tokens: 1024
 
 vision:
-  default: "yolo"
+  default: "qwen_vlm"
   models:
-    yolo:
-      type: "yolo"
-      model_path: "yolov8x.pt"  # Using a larger model
-      confidence: 0.3
-
-    yolo_fast:
-      type: "yolo"
-      model_path: "yolov8n.pt"  # Using a smaller, faster model
-      confidence: 0.25
+    qwen_vlm:
+      max_video_frames: 24         # keyframes analyzed per video
+      keyframes_per_second: 1.0    # sampling density
+      max_image_size: 1024         # longest image side sent to the model
+      api_concurrency: 4           # parallel API requests
 
 media:
   output_dir: "./custom_output"

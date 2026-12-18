@@ -2,98 +2,10 @@
 Core detection extraction and enhancement utilities
 """
 
-import gc
-import os
 from typing import Any, Dict, List
 
 import cv2
 import numpy as np
-import torch
-
-from langvio.llm.factory import logger
-
-
-def optimize_for_memory():
-    try:
-        # Set environment variables for memory optimization
-        os.environ["PYTORCH_CUDA_ALLOC_CONF"] = (
-            "expandable_segments:True,max_split_size_mb:128"
-        )
-
-        # Check if CUDA is available and working
-        cuda_available = torch.cuda.is_available()
-        if cuda_available:
-            try:
-                # Test CUDA functionality
-                # test_tensor = torch.zeros(1, device="cuda")
-                # del test_tensor
-
-                # Clear cache
-                torch.cuda.empty_cache()
-                torch.cuda.synchronize()
-
-                # Set memory management
-                torch.backends.cuda.matmul.allow_tf32 = True
-                torch.backends.cudnn.allow_tf32 = True
-                torch.backends.cudnn.benchmark = False  # More stable for varying sizes
-                torch.backends.cudnn.deterministic = True
-
-                logger.info("CUDA memory optimization successful")
-
-            except Exception as e:
-                logger.warning(f"CUDA optimization failed: {e}, falling back to CPU")
-                cuda_available = False
-                force_cpu_mode()
-
-        # CPU optimizations
-        if not cuda_available:
-            torch.set_num_threads(min(4, os.cpu_count()))  # Limit CPU threads
-            torch.set_grad_enabled(False)
-
-        # General PyTorch optimizations
-        torch.set_grad_enabled(False)
-
-        # Python garbage collection
-        gc.collect()
-
-    except Exception as e:
-        logger.error(f"Memory optimization failed: {e}")
-
-
-def force_cpu_mode():
-    """Force CPU mode when CUDA fails"""
-    try:
-        os.environ["CUDA_VISIBLE_DEVICES"] = ""
-        torch.cuda.empty_cache() if torch.cuda.is_available() else None
-        logger.info("Forced CPU mode")
-    except Exception as e:
-        logger.warning(f"Error forcing CPU mode: {e}")
-
-
-def extract_detections(results) -> List[Dict[str, Any]]:
-    """Extract detections from YOLO results with basic attributes"""
-    detections = []
-
-    for result in results:
-        boxes = result.boxes
-
-        for box in boxes:
-            x1, y1, x2, y2 = map(int, box.xyxy[0].tolist())
-            conf = float(box.conf[0])
-            cls_id = int(box.cls[0])
-            label = result.names[cls_id]
-
-            # Basic detection object
-            detections.append(
-                {
-                    "label": label,
-                    "confidence": conf,
-                    "bbox": [x1, y1, x2, y2],
-                    "class_id": cls_id,
-                }
-            )
-
-    return detections
 
 
 def add_unified_attributes(  # noqa: C901
@@ -192,18 +104,6 @@ def add_unified_attributes(  # noqa: C901
         enhanced_detections = add_spatial_relationships(enhanced_detections)
 
     return enhanced_detections
-
-
-def add_tracking_info(
-    detections: List[Dict[str, Any]], frame_idx: int
-) -> List[Dict[str, Any]]:
-    """Add tracking information to detections"""
-    for i, det in enumerate(detections):
-        if "track_id" not in det:
-            det["track_id"] = f"track_{frame_idx}_{i}"
-        if "object_id" not in det:
-            det["object_id"] = f"obj_{frame_idx}_{i}"
-    return detections
 
 
 def add_color_attributes(

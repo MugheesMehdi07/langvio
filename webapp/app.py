@@ -185,7 +185,7 @@ def extract_video_stats(detections):
         stats["activity_level"] = video_info.get("activity_level", "unknown")
         stats["primary_objects"] = video_info.get("primary_objects", [])
 
-    # YOLO-World counting analysis
+    # Counting analysis
     counting = summary.get("counting_analysis", {})
     if counting:
         stats["counting"] = {
@@ -203,17 +203,6 @@ def extract_video_stats(detections):
         }
 
     stats["scene_description"] = summary.get("scene_description", "")
-
-    # Speed analysis
-    speed = summary.get("speed_analysis", {})
-    if speed and speed.get("speed_available"):
-        stats["speed"] = {
-            "objects_with_speed": speed.get("objects_with_speed", 0),
-            "average_speed_kmh": speed.get("average_speed_kmh", 0),
-            "speed_category": speed.get("speed_category", "unknown"),
-            "by_object_type": speed.get("by_object_type", {}),
-            "fastest_type": speed.get("fastest_type", None),
-        }
 
     # Temporal relationships
     temporal = summary.get("temporal_relationships", {})
@@ -253,9 +242,7 @@ def extract_video_stats(detections):
     if processing_info:
         stats["frames_analyzed"] = processing_info.get("frames_analyzed", 0)
         stats["total_frames"] = processing_info.get("total_frames", 0)
-        stats["detector"] = processing_info.get("detector") or (
-            "YOLO-World" if processing_info.get("yolo_world_enabled") else "Basic"
-        )
+        stats["detector"] = processing_info.get("detector") or "unknown"
 
     return stats
 

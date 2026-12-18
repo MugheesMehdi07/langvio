@@ -1,5 +1,5 @@
 """
-Qwen2.5-VL based vision processor (VLM grounding in place of YOLO).
+Qwen-VL vision processor (object grounding, tracking and summaries).
 """
 
 from langvio.vision.qwen_vlm.detector import QwenVisionProcessor

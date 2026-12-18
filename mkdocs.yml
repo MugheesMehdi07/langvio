@@ -1,9 +1,9 @@
 site_name: Langvio Documentation
 site_url: https://langvio.readthedocs.io/
-site_description: Natural Language Computer Vision - Connect LLMs with Vision Models
+site_description: Natural-language analysis and vector search for images and videos
 repo_url: https://github.com/MugheesMehdi07/langvio
 repo_name: MugheesMehdi07/langvio
-edit_uri: edit/main/docs/
+edit_uri: edit/master/docs/
 
 theme:
   name: material
@@ -79,6 +79,7 @@ nav:
     - Getting Started: getting-started/getting_started.md
   - User Guide:
     - Configuration: guides/configuration.md
+    - Vector Search: guides/search.md
     - Examples: guides/examples.md
   - API Reference:
     - API Reference: reference/api.md

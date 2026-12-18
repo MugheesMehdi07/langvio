@@ -70,7 +70,7 @@ def build_image_summary(
         },
         "notable_patterns": patterns,
         "scene_description": scene_description or "",
-        # Kept for backwards compatibility with the YOLO-World summary shape.
+        # Flat aliases of the values above.
         "total_objects": len(detections),
         "object_counts": dict(by_type),
         "image_dimensions": {"width": width, "height": height},

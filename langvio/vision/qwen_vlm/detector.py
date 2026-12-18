@@ -1,7 +1,7 @@
 """
 Qwen-VL vision processor - open-vocabulary detection via VLM grounding.
 
-Replaces the YOLO-World detector. Qwen-VL is prompted to ground the query's
+Qwen-VL is prompted to ground the query's
 target objects and returns ``[{"bbox_2d": [x1, y1, x2, y2], "label": ...}]``,
 which is mapped back to the original image. The same model also writes a short
 scene description from the image / video keyframes so the explanation step has
@@ -72,7 +72,7 @@ _NOT_OBJECTS = {
 
 
 class QwenVisionProcessor(BaseVisionProcessor):
-    """Vision processor that uses Qwen2.5-VL grounding instead of YOLO."""
+    """Vision processor that locates objects with Qwen-VL grounding."""
 
     def __init__(
         self,

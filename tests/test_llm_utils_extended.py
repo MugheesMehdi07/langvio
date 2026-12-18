@@ -189,7 +189,6 @@ class TestLLMUtilsExtended(unittest.TestCase):
             "processing_info": {
                 "total_frames": 300,
                 "frames_analyzed": 3,
-                "yolo_world_enabled": True,
                 "analysis_type": "comprehensive"
             }
         }

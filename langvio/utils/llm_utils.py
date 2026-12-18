@@ -1,5 +1,5 @@
 """
-Enhanced utility functions for LLM processing with YOLO-World + ByteTracker integration
+Utility functions that format detection results for LLM processing
 """
 
 import json
@@ -256,32 +256,6 @@ def format_video_summary(  # noqa: C901
                 f"\n**MOST ACTIVE OBJECT:** {counting['most_active_type'].upper()}"
             )
 
-    # === SPEED ANALYSIS (if available) ===
-    speed = summary.get("speed_analysis", {})
-    if speed and speed.get("speed_available"):
-        summary_parts.append("\n## 🚀 YOLO-WORLD SPEED ANALYSIS")
-        summary_parts.append(
-            f"**Objects with Speed Data:** {speed.get('objects_with_speed', 0)}"
-        )
-
-        if speed.get("average_speed_kmh"):
-            summary_parts.append(
-                f"**Average Speed:** {speed['average_speed_kmh']} km/h "
-                f"({speed.get('speed_category', 'unknown')} pace)"
-            )
-
-        # Class-wise speeds
-        if speed.get("by_object_type"):
-            summary_parts.append("\n**SPEED BY OBJECT TYPE:**")
-            for obj_type, speed_data in speed["by_object_type"].items():
-                avg_speed = speed_data.get("average_speed", 0)
-                sample_count = speed_data.get("sample_count", 0)
-                category = speed_data.get("speed_category", "unknown")
-                summary_parts.append(
-                    f"  • {obj_type}: {avg_speed} km/h "
-                    f"({category}, {sample_count} samples)"
-                )
-
     # === FRAME-BY-FRAME ACTIVITY ANALYSIS ===
     if frame_detections:
         frame_analysis = analyze_frame_activity(frame_detections)
@@ -443,9 +417,7 @@ def format_video_summary(  # noqa: C901
         )
 
     if parsed_query.get("count_objects"):
-        summary_parts.append(
-            "**Counting Analysis:** ✅ COMPLETED (YOLO-World results above)"
-        )
+        summary_parts.append("**Counting Analysis:** ✅ COMPLETED (results above)")
 
     if parsed_query.get("attributes"):
         attrs = [
@@ -460,9 +432,7 @@ def format_video_summary(  # noqa: C901
         f"**Analysis Coverage:** {processing_info.get('frames_analyzed', 0)}/"
         f"{processing_info.get('total_frames', 0)} frames"
     )
-    detector = processing_info.get("detector") or (
-        "YOLO-World" if processing_info.get("yolo_world_enabled") else "unknown"
-    )
+    detector = processing_info.get("detector") or "unknown"
     summary_parts.append(f"**Detector:** {detector}")
     summary_parts.append(
         f"**Analysis Type:** {processing_info.get('analysis_type', 'unknown').upper()}"
@@ -791,7 +761,7 @@ def format_enhanced_video_summary(  # noqa: C901
     video_results: Dict[str, Any], parsed_query: Dict[str, Any]
 ) -> str:
     """
-    Format enhanced video results for LLM explanation with focus on YOLO11 metrics.
+    Format enhanced video results for LLM explanation with focus on counting and movement metrics.
 
     Args:
         video_results: Enhanced video analysis results
@@ -820,10 +790,10 @@ def format_enhanced_video_summary(  # noqa: C901
                 f"Primary Objects: {', '.join(video_info['primary_objects'])}"
             )
 
-    # YOLO-World Counting Analysis (PRIMARY SOURCE)
+    # Counting analysis (primary source)
     counting = summary.get("counting_analysis", {})
     if counting:
-        summary_parts.append("\n## YOLO-World Object Counting Results")
+        summary_parts.append("\n## Object Counting Results")
         summary_parts.append(
             f"Objects Entered Zone: {counting.get('objects_entered', 0)}"
         )
@@ -852,30 +822,6 @@ def format_enhanced_video_summary(  # noqa: C901
             summary_parts.append(
                 f"Most Active Object Type: {counting['most_active_type']}"
             )
-
-    # YOLO-World Speed Analysis
-    speed = summary.get("speed_analysis", {})
-    if speed and speed.get("speed_available"):
-        summary_parts.append("\n## YOLO-World Speed Analysis Results")
-        summary_parts.append(
-            f"Objects with Speed Data: {speed.get('objects_with_speed', 0)}"
-        )
-
-        if speed.get("average_speed_kmh"):
-            summary_parts.append(
-                f"Average Speed: {speed['average_speed_kmh']} km/h "
-                f"({speed.get('speed_category', 'unknown')} pace)"
-            )
-        # Class-wise speeds
-        if speed.get("by_object_type"):
-            summary_parts.append("\nSpeed by Object Type:")
-            for obj_type, speed_info in speed["by_object_type"].items():
-                avg_speed = speed_info.get("average_speed", 0)
-                category = speed_info.get("speed_category", "unknown")
-                summary_parts.append(f"  {obj_type}: {avg_speed} km/h ({category})")
-
-        if speed.get("fastest_type"):
-            summary_parts.append(f"Fastest Object Type: {speed['fastest_type']}")
 
     # Temporal Analysis (Movement Patterns)
     temporal = summary.get("temporal_relationships", {})
@@ -974,9 +920,7 @@ def format_enhanced_video_summary(  # noqa: C901
         )
 
     if parsed_query.get("count_objects"):
-        summary_parts.append(
-            "Counting Analysis: Requested (results from YOLO-World above)"
-        )
+        summary_parts.append("Counting Analysis: Requested (results above)")
 
     # Processing metadata
     processing_info = video_results.get("processing_info", {})

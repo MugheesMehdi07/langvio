@@ -63,29 +63,6 @@ class TestFormatEnhancedVideoSummary(unittest.TestCase):
         self.assertIn("Entered", result)
         self.assertIn("person", result.lower())
 
-    def test_format_enhanced_video_summary_with_speed(self):
-        """Test format_enhanced_video_summary with speed analysis"""
-        video_results = {
-            "summary": {
-                "speed_analysis": {
-                    "speed_available": True,
-                    "objects_with_speed": 5,
-                    "average_speed_kmh": 20.5,
-                    "speed_category": "moderate",
-                    "by_object_type": {
-                        "person": {"average_speed": 5.0, "speed_category": "slow"},
-                        "car": {"average_speed": 30.0, "speed_category": "fast"}
-                    },
-                    "fastest_type": "car"
-                }
-            },
-            "processing_info": {}
-        }
-        parsed_query = {}
-        
-        result = format_enhanced_video_summary(video_results, parsed_query)
-        self.assertIn("Speed", result)
-
     def test_format_enhanced_video_summary_with_temporal(self):
         """Test format_enhanced_video_summary with temporal relationships"""
         video_results = {
@@ -174,7 +151,6 @@ class TestFormatEnhancedVideoSummary(unittest.TestCase):
             "processing_info": {
                 "frames_analyzed": 100,
                 "total_frames": 300,
-                "yolo_world_enabled": True
             }
         }
         parsed_query = {}

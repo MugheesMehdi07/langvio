@@ -150,7 +150,7 @@ class ProcessorManager:
                     f"Using higher sample rate ({sample_rate}) for {task_type} task"
                 )
 
-            # Get all detections with YOLO-World + ByteTracker integration
+            # Detect and track objects across video keyframes
             self.logger.info(f"Processing video with sample_rate={sample_rate}")
             detections = self.vision_processor.process_video(
                 media_path, query_params, sample_rate
@@ -162,7 +162,7 @@ class ProcessorManager:
             )
             return detections
         else:
-            # Get all detections with YOLO-World for image
+            # Detect objects in the image
             self.logger.info("Processing image")
             detections = self.vision_processor.process_image(media_path, query_params)
             num_objects = len(detections.get("objects", []))

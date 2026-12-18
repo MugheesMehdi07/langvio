@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.17 - 2026-12-18
+
+### Removed
+- The legacy YOLO-World detectors and ByteTracker tracking (`yolo_world_v2_*`, `yolo*`, `yoloe*` vision processors, `langvio.vision.yolo_world`, `langvio.utils.tracking`) and the `ultralytics` dependency. Qwen-VL is the only vision backend.
+- Unused detector-tuning settings from `default_config.yaml`.
+- Dead module `langvio.vision.utils` (`TemporalObjectTracker`, `SpatialRelationshipAnalyzer`), which nothing imported.
+
+### Changed
+- Documentation rewritten for the current Qwen-VL and vector search implementation, with a new vector search guide.
+- Explanation prompts no longer carry YOLO-specific labels.
+
 ## 0.0.16 - 2026-12-18
 
 ### Changed

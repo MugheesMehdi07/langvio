@@ -194,6 +194,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
 
 MIT. See [LICENSE](LICENSE).
 
-Langvio uses third-party models and libraries that have their own terms: the [Qwen-VL license](https://github.com/QwenLM/Qwen2.5-VL/blob/main/LICENSE) for the models, your API provider's terms (OpenRouter, etc.) when using the hosted backend, and [Ultralytics](https://github.com/ultralytics/ultralytics/blob/main/LICENSE) (AGPL-3.0), which is installed as a dependency.
+Langvio uses third-party models and libraries that have their own terms: the [Qwen-VL license](https://github.com/QwenLM/Qwen2.5-VL/blob/main/LICENSE) for the models, your API provider's terms (OpenRouter, etc.) when using the hosted backend.
 
 Built with Qwen-VL, ChromaDB, OpenRouter, Hugging Face Transformers, LangChain and OpenCV.
