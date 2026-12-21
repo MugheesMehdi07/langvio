@@ -141,10 +141,16 @@ def main():
         "--list-models", action="store_true", help="List available models and exit"
     )
 
+    parser.add_argument(
+        "--ask",
+        metavar="QUESTION",
+        help="Answer a question from indexed frames (narrow with --media)",
+    )
+
     args = parser.parse_args()
     if args.search:
         return run_search(args)
-    if not args.list_models and not (args.query and args.media):
+    if not (args.list_models or args.ask) and not (args.query and args.media):
         parser.error("the following arguments are required: --query/-q, --media/-m")
 
     # Set up logging
@@ -170,6 +176,9 @@ def main():
     if args.list_models:
         list_available_models()
         return 0
+
+    if args.ask:
+        return run_ask(args)
 
     # Check if media file exists
     if not os.path.exists(args.media):
@@ -240,6 +249,30 @@ def main():
     except Exception as e:
         logger.error("Error processing query: %s", e, exc_info=True)
         return 1
+
+
+def run_ask(args) -> int:
+    """Handle ``langvio --ask QUESTION``."""
+    try:
+        pipeline = create_pipeline(
+            config_path=args.config,
+            llm_name=args.llm,
+            vision_name=args.vision,
+            search=True,
+            search_path=args.index_dir,
+        )
+        result = pipeline.ask(args.ask, media_path=args.media, n_frames=args.top_k)
+    except Exception as e:
+        print("Error: {}".format(e), file=sys.stderr)
+        return 1
+    print(result["answer"])
+    if result["frames"]:
+        print("\nFrames retrieved from ChromaDB:")
+        for hit in result["frames"]:
+            when = "" if hit.timestamp is None else " at {}s".format(hit.timestamp)
+            name = os.path.basename(hit.media_path)
+            print("- {}{} (similarity {:.2f})".format(name, when, hit.score))
+    return 0
 
 
 def run_search(args) -> int:

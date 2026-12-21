@@ -92,7 +92,13 @@ What is indexed per analysis:
 | `object` | object in an image | size, color, label, position, relationships |
 | `track` | tracked object in a video | size, color, label, position, movement, time range |
 
-The index lives in `./.langvio_index` (override with `search_path=` or `LANGVIO_SEARCH_DIR`) and persists between sessions. Only runs made with search enabled are searchable, and failed runs are never indexed. Chroma's built-in embedding model (about 80 MB) downloads on first use. For a custom embedder, use `langvio.search.SearchIndex(embedding_function=...)`.
+The index lives in `./.langvio_index` (override with `search_path=` or `LANGVIO_SEARCH_DIR`) and persists between sessions. Only runs made with search enabled are searchable, and failed runs are never indexed. Chroma's built-in embedding model (about 80 MB) downloads on first use.
+
+Keyframes are also embedded with CLIP while the video is read and stored in ChromaDB (about 600 MB of models, downloaded once). Qwen-VL uses them to pick the frames it describes, and to answer follow-up questions without re-analyzing:
+
+```bash
+langvio --ask "Is any elephant near water, and when?"
+``` For a custom embedder, use `langvio.search.SearchIndex(embedding_function=...)`.
 
 ## Web app
 

@@ -16,6 +16,7 @@ answers in the pixel space of the (resized) model input. Setting
 import json
 import logging
 import math
+import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -608,6 +609,24 @@ class QwenVisionProcessor(BaseVisionProcessor):
     # Image
     # ------------------------------------------------------------------ #
 
+    def answer_from_frames(self, question: str, hits: List[Any]) -> str:
+        """Answer ``question`` from retrieved frames (``FrameHit`` objects)."""
+        images = [self._resize(Image.open(h.image_path), 640) for h in hits]  # JPEGs
+        listing = "; ".join(
+            f"image {i}: {os.path.basename(h.media_path)}"
+            + (f" at {h.timestamp:.1f}s" if h.timestamp is not None else "")
+            for i, h in enumerate(hits, 1)
+        )
+        prompt = (
+            f"These images were retrieved from indexed footage ({listing}). "
+            "Retrieval is approximate, so first check which of them are relevant. "
+            f"Question: {question}\nAnswer only from what is visible, name the "
+            "file and time that support the answer, and say so if none of the "
+            "images show it."
+        )
+        text, _ = self._generate(images, prompt, 300)
+        return text.strip()
+
     def process_image(
         self, image_path: str, query_params: Dict[str, Any]
     ) -> Dict[str, Any]:
@@ -615,6 +634,10 @@ class QwenVisionProcessor(BaseVisionProcessor):
         try:
             image = Image.open(image_path).convert("RGB")
             width, height = image.size
+            sink = query_params.pop("frame_sink", None)
+            if sink is not None:
+                sink.add(0, None, self._resize(image, 1024))
+                sink.flush()
 
             description = matching.target_description(query_params)
             detections = self._ground(
@@ -667,6 +690,7 @@ class QwenVisionProcessor(BaseVisionProcessor):
     ) -> Dict[str, Any]:
         self.logger.info(f"Processing video with Qwen VLM: {video_path}")
         start_time = time.time()
+        sink = query_params.pop("frame_sink", None)
 
         cap = cv2.VideoCapture(video_path)
         if not cap.isOpened():
@@ -712,8 +736,16 @@ class QwenVisionProcessor(BaseVisionProcessor):
                 if frame_id in scene_ids:
                     scene_images.append(self._resize(image, 640))
                 frames.append((frame_id, image))
+                if sink is not None:
+                    sink.add(frame_id, frame_id / fps, image)
         finally:
             cap.release()
+
+        if sink is not None:
+            sink.flush()
+            scene_images = self._relevant_scene_images(
+                sink, query_params, frames, n_scene, scene_images
+            )
 
         grounding_params = query_params
         if (
@@ -833,6 +865,27 @@ class QwenVisionProcessor(BaseVisionProcessor):
                 "total_frames": total_frames,
             },
         }
+
+    def _relevant_scene_images(
+        self,
+        sink: Any,
+        query_params: Dict[str, Any],
+        frames: List[Tuple[int, Image.Image]],
+        n_scene: int,
+        uniform: List[Image.Image],
+    ) -> List[Image.Image]:
+        """First and last keyframe plus those Chroma ranks closest to the query."""
+        query = query_params.get("query", "")
+        if not query or len(frames) <= n_scene or n_scene < 3:
+            return uniform
+        chosen = {frames[0][0], frames[-1][0]}
+        for frame_id in sink.top_frame_ids(query, n_scene):
+            if len(chosen) < n_scene:
+                chosen.add(frame_id)
+        if len(chosen) <= 2:  # retrieval unavailable
+            return uniform
+        self.logger.info(f"Scene frames chosen by retrieval: {sorted(chosen)}")
+        return [self._resize(img, 640) for fid, img in frames if fid in chosen]
 
     def _keep_matching_tracks(
         self,

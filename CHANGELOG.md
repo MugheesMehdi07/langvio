@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.18 - 2026-12-21
+
+### Added
+- Frame vectors: with search enabled, keyframes and images are embedded with CLIP while they are read and stored in ChromaDB (`langvio_frames`).
+- Qwen-VL describes video scenes from the frames retrieved for the query, plus the first and last keyframe.
+- `Pipeline.ask()` and `langvio --ask` answer follow-up questions from retrieved frames without re-analyzing.
+- `SearchIndex.search_frames()`.
+
+### Changed
+- The `search` extra now includes `fastembed`; the CLIP models (about 600 MB) download on first use.
+
 ## 0.0.17 - 2026-12-18
 
 ### Removed

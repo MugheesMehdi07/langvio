@@ -71,3 +71,34 @@ index.count()                          # documents stored
 index.delete_media("elephant.mp4")     # remove one file's entries
 index.clear()                          # remove everything
 ```
+
+## Frame vectors and asking questions
+
+With search on, each video keyframe (and each image) is embedded with a local
+CLIP model **while it is being read**, and stored in the `langvio_frames`
+ChromaDB collection next to a JPEG copy. Qwen-VL then uses those vectors:
+
+- During analysis, the frames closest to your query are the ones Qwen looks at
+  to describe the scene (together with the first and last keyframe).
+- Afterwards, `ask` retrieves matching frames and has Qwen check them, without
+  re-analysing the video.
+
+```python
+pipeline = langvio.create_pipeline(search=True)
+pipeline.process("Track the elephants", "elephant.mp4")
+
+result = pipeline.ask("Is any elephant near water, and when?")
+print(result["answer"])
+for frame in result["frames"]:
+    print(frame.media_path, frame.timestamp, frame.score)
+```
+
+```bash
+langvio --ask "Is any elephant near water, and when?" --top-k 5
+```
+
+The CLIP models (about 600 MB) are downloaded once to `~/.cache/langvio/clip`;
+set `FASTEMBED_CACHE_PATH` to put them elsewhere. Only the sampled keyframes are
+indexed (about one per second, up to 24 per video), so very short events between
+keyframes can be missed. `ask` sends the retrieved frames to your Qwen backend.
+
