@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.19 - 2026-12-21
+
+### Changed
+- README shows a demo video in place of the GIF.
+
+### Fixed
+- A broken code fence in the README search section.
+
 ## 0.0.18 - 2026-12-21
 
 ### Added
