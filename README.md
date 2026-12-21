@@ -7,7 +7,9 @@
 [![PyPI version](https://badge.fury.io/py/langvio.svg)](https://pypi.org/project/langvio/)
 [![Documentation](https://img.shields.io/badge/docs-latest-brightgreen.svg)](https://langvio.readthedocs.io/)
 
-![Searching analyzed media in plain English](https://raw.githubusercontent.com/MugheesMehdi07/langvio/master/assets/langvio-search-demo.gif)
+**Demo (under 2 minutes): install, analyze, search.**
+
+https://github.com/user-attachments/assets/c4296ee8-98a1-4439-881d-a03acd971378
 
 Langvio uses [Qwen-VL](https://github.com/QwenLM/Qwen2.5-VL) to understand images and videos. You ask a question, and it returns an explanation, structured detections, and an annotated image or video. Every result can be indexed into a local [ChromaDB](https://www.trychroma.com/) store, so you can later find it by describing what you're looking for.
 
@@ -98,7 +100,9 @@ Keyframes are also embedded with CLIP while the video is read and stored in Chro
 
 ```bash
 langvio --ask "Is any elephant near water, and when?"
-``` For a custom embedder, use `langvio.search.SearchIndex(embedding_function=...)`.
+```
+
+For a custom embedder, use `langvio.search.SearchIndex(embedding_function=...)`.
 
 ## Web app
 
