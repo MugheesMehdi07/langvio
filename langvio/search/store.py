@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 from langvio.search.documents import build_documents, media_id
+from langvio.search.frames import FrameHit, FrameIndex
 
 DEFAULT_INDEX_DIR = ".langvio_index"
 DEFAULT_COLLECTION = "langvio"
@@ -61,6 +62,7 @@ class SearchIndex:
         path: Optional[str] = None,
         collection: str = DEFAULT_COLLECTION,
         embedding_function: Any = None,
+        frame_embedder: Any = None,
     ):
         chromadb = _import_chromadb()
         self.path = os.path.abspath(
@@ -72,6 +74,8 @@ class SearchIndex:
         if embedding_function is not None:
             kwargs["embedding_function"] = embedding_function
         self._collection = self._client.get_or_create_collection(collection, **kwargs)
+        # Visual vectors of frames live in their own collection (CLIP space).
+        self.frames = FrameIndex(self._client, self.path, frame_embedder)
 
     # ------------------------------------------------------------------ #
     def add_result(self, result: Dict[str, Any]) -> int:
@@ -86,6 +90,14 @@ class SearchIndex:
         )
         _logger.info("Indexed %d documents for %s", len(docs), result.get("media_path"))
         return len(docs)
+
+    def search_frames(
+        self, text: str, n_results: int = 6, media_path: Optional[str] = None
+    ) -> List[FrameHit]:
+        """Frames that visually match ``text`` (see ``FrameHit``)."""
+        if not text or not text.strip():
+            raise ValueError("Search text must not be empty")
+        return self.frames.search(text, n_results, media_path)
 
     def search(
         self,
@@ -157,9 +169,11 @@ class SearchIndex:
     def delete_media(self, media_path: str) -> None:
         """Remove everything indexed for one media file."""
         self._collection.delete(where={"media_id": media_id(media_path)})
+        self.frames.delete(media_path)
 
     def clear(self) -> None:
         """Remove every document (the collection itself is kept)."""
         ids = self._collection.get()["ids"]
         if ids:
             self._collection.delete(ids=ids)
+        self.frames.delete()

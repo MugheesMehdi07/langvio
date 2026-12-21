@@ -64,6 +64,39 @@ class Pipeline:
             self.enable_search()
         return self.search_index.search(text, **kwargs)
 
+    def ask(
+        self, question: str, media_path: Optional[str] = None, n_frames: int = 6
+    ) -> Dict[str, Any]:
+        """
+        Answer a question from indexed footage without re-analysing it.
+
+        The frames that best match the question are fetched from Chroma and
+        shown to Qwen-VL, which checks them and answers.
+
+        Args:
+            question: Natural language question
+            media_path: Limit retrieval to one indexed file
+            n_frames: Number of frames to show the model
+
+        Returns:
+            ``{"question", "answer", "frames": [FrameHit, ...]}``
+        """
+        if self.search_index is None:
+            self.enable_search()
+        hits = self.search_index.search_frames(question, n_frames, media_path)
+        if not hits:
+            return {
+                "question": question,
+                "answer": "No indexed frames. Process some media with search on.",
+                "frames": [],
+            }
+        hits.sort(key=lambda h: (h.media_path, h.frame_id))
+        processor = self.processor_manager.vision_processor
+        if processor is None:
+            raise ValueError("ERROR: Vision processor not set")
+        answer = processor.answer_from_frames(question, hits)
+        return {"question": question, "answer": answer, "frames": hits}
+
     def load_config(self, config_path: str) -> None:
         """Load configuration from file"""
         self.config.load_config(config_path)
@@ -149,8 +182,15 @@ class Pipeline:
             # This performs object detection, tracking (for videos),
             # and attribute extraction
             self.logger.debug("Step 2: Running vision detection")
+            vision_params = query_params
+            if self.search_index is not None:
+                from langvio.search.frames import FrameSink
+
+                # The vision processor embeds frames into Chroma as it reads them.
+                sink = FrameSink(self.search_index.frames, media_path, media_type)
+                vision_params = {**query_params, "frame_sink": sink}
             all_detections = self.processor_manager.process_media(
-                media_path, query_params
+                media_path, vision_params
             )
 
             # Log detection results to JSON for debugging/analysis
